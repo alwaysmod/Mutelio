@@ -1,12 +1,7 @@
 package com.alwaysmod.mutelio.ui
 
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.height
@@ -44,6 +39,20 @@ private fun countdown(millis: Long): String {
     return if (hours > 0) "$hours:$rest" else rest
 }
 
+/** The time left, in the middle of the dial. */
+@Composable
+fun CountdownCentre(left: Long, modifier: Modifier = Modifier) {
+    // Equal space above and below keeps the countdown in the middle of the ring.
+    val side = with(LocalDensity.current) { 58.sp.toDp() }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(side))
+        Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Barlow, fontSize = 65.sp, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.height(side), contentAlignment = Alignment.TopCenter) {
+            Text("left", color = Muted, fontFamily = Figtree, fontSize = 16.sp)
+        }
+    }
+}
+
 @Composable
 fun ActiveScreen(
     mode: Mode,
@@ -53,29 +62,24 @@ fun ActiveScreen(
     onEnd: () -> Unit,
     onPlan: () -> Unit,
     onSettings: () -> Unit,
+    updateVersion: String? = null,
+    onInstallUpdate: () -> Unit = {},
+    dialModifier: Modifier = Modifier,
 ) {
     val reveal = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    var ending by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(700, easing = EaseOutBack)) }
-    // The ring unwinds first, then the timer ends.
-    fun end() {
-        if (ending) return
-        ending = true
-        scope.launch {
-            reveal.animateTo(0f, tween(450, easing = FastOutSlowInEasing))
-            onEnd()
-        }
-    }
     val left = (end - now).coerceAtLeast(0)
 
     Screen {
         Header("Mutelio") { IconButton(onSettings) { Icon(painterResource(R.drawable.ic_settings), "Settings", tint = Ink) } }
-        Text(
-            "${if (mode == Mode.SILENT) "Silent" else "Vibrate"} until ${TimeRules.format(end)}",
-            Modifier.fillMaxWidth(), color = Ink, fontFamily = Figtree, fontSize = 26.sp,
-            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-        )
+        updateVersion?.let { Pill("Install Mutelio $it", Modifier.fillMaxWidth(), primary = true, onClick = onInstallUpdate) }
+        // As tall as the set-timer screen's Silent / Vibrate tabs, so the two dials sit in the same place.
+        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "${if (mode == Mode.SILENT) "Silent" else "Vibrate"} until ${TimeRules.format(end)}",
+                color = Ink, fontFamily = Figtree, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             val minutesLeft = left / TimeRules.MINUTE.toFloat()
             Dial(
@@ -83,21 +87,11 @@ fun ActiveScreen(
                 startMinute = (now % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(),
                 spanMinutes = minutesLeft,
                 description = "${TimeRules.duration(left)} left",
+                modifier = dialModifier,
                 reveal = { reveal.value },
                 breathing = true,
             ) {
-                // Equal space above and below keeps the countdown in the middle of the ring.
-                val side = with(LocalDensity.current) { 58.sp.toDp() }
-                Column(
-                    Modifier.graphicsLayer { alpha = reveal.value.coerceIn(0f, 1f) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(Modifier.height(side))
-                    Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Barlow, fontSize = 65.sp, fontWeight = FontWeight.SemiBold)
-                    Box(Modifier.height(side), contentAlignment = Alignment.TopCenter) {
-                        Text("left", color = Muted, fontFamily = Figtree, fontSize = 16.sp)
-                    }
-                }
+                CountdownCentre(left, Modifier.graphicsLayer { alpha = reveal.value.coerceIn(0f, 1f) })
             }
         }
         Text(
@@ -105,7 +99,7 @@ fun ActiveScreen(
             Modifier.fillMaxWidth(), color = Muted, fontFamily = Figtree, fontSize = 17.sp, textAlign = TextAlign.Center,
         )
         Pill("Add 15 min", Modifier.fillMaxWidth(), height = androidx.compose.ui.unit.Dp(60f), onClick = onExtend)
-        Pill("End now", Modifier.fillMaxWidth(), primary = true, height = androidx.compose.ui.unit.Dp(60f), onClick = ::end)
+        Pill("End now", Modifier.fillMaxWidth(), primary = true, height = androidx.compose.ui.unit.Dp(60f), onClick = onEnd)
         Pill("Plan another time", Modifier.fillMaxWidth(), onClick = onPlan)
     }
 }

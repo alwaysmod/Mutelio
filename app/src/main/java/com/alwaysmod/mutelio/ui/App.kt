@@ -1,5 +1,9 @@
 package com.alwaysmod.mutelio.ui
 
+import com.alwaysmod.mutelio.ui.theme.Page as PageBrush
+import androidx.compose.foundation.background
+import androidx.compose.ui.Modifier
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.ui.geometry.Rect
 import android.content.ContextWrapper
 import android.app.Activity
@@ -56,6 +60,8 @@ import kotlinx.coroutines.withContext
 
 private enum class Page { Main, Settings }
 private enum class Panel { None, Events, Upcoming }
+private data class Shown(val page: Page, val end: Long?, val mode: Mode)
+
 private class Leaving(val close: Boolean, val intoChip: Boolean)
 
 private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
@@ -94,8 +100,14 @@ fun App() {
     /** A timer just set: the face plays over the dial, then maybe the app gets out of the way. */
     var shushing by remember { mutableStateOf<Leaving?>(null) }
     var dial by remember { mutableStateOf(Rect.Zero) }
-    // Set by a cancel, so the home dial winds back up.
-    var sweepHome by remember { mutableStateOf(false) }
+    // The countdown's ring at the moment End now was tapped, for the set-timer dial to refill from.
+    var endedFrom by remember { mutableStateOf<Arc?>(null) }
+    LaunchedEffect(endedFrom) {
+        if (endedFrom != null) {
+            delay(MORPH_MILLIS + 200L)
+            endedFrom = null
+        }
+    }
 
     laterStart?.let { if (it <= now) laterStart = null }
     val start = laterStart ?: now
@@ -224,111 +236,133 @@ fun App() {
 
     // The home screen stays up while the face plays over its dial.
     val showActive = activeEnd != null && !planning && shushing == null
-    AnimatedContent(
-        targetState = Pair(page, showActive),
-        transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
-        label = "screen",
-    ) { (shownPage, active) ->
-        when {
-            shownPage == Page.Settings -> {
-                val promoted = NotificationManagerCompat.from(context).canPostPromotedNotifications()
-                val access = ringer.hasAccess()
-                val notify = NotificationManagerCompat.from(context).areNotificationsEnabled()
-                val calendar = CalendarRepo.hasPermission(context)
-                val installs = context.packageManager.canRequestPackageInstalls()
-                val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                SettingsScreen(
-                    buildList {
-                        add(Setting("Do Not Disturb access", if (access) "Allowed" else "Needed to silence your phone", if (access) "Change" else "Allow", !access) {
-                            context.openDndAccess()
-                        })
-                        add(Setting("Notifications", if (notify) "Allowed" else "Needed for the countdown", if (notify) "Change" else "Allow", !notify) {
-                            context.open(notificationSettings)
-                        })
-                        add(Setting("Calendar", if (calendar) "Allowed" else "Needed to pick events", if (calendar) "Change" else "Allow", !calendar) {
-                            context.open(context.appSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
-                        })
-                        if (Build.VERSION.SDK_INT >= 36) {
-                            add(Setting("Live countdown", if (promoted) "Allowed by Android" else "Turn on Live Updates", "Open", !promoted) {
-                                context.open(
-                                    Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                                    notificationSettings,
-                                )
+    // The dial is shared by both screens: it stays put while everything around it cross-fades.
+    // The page colour sits behind both screens, so nothing flashes while one fades out and the next in.
+    // Each screen keeps the values it was showing, so the one fading out does not redraw as the next one.
+    val shown = Shown(page, activeEnd.takeIf { showActive }, Sessions.desiredMode(sessions, now) ?: mode)
+    SharedTransitionLayout(Modifier.background(PageBrush)) {
+        AnimatedContent(
+            targetState = shown,
+            contentKey = { it.page to (it.end != null) },
+            transitionSpec = {
+                // Ending a timer is slower: the countdown screen fades out, then the set-timer screen fades in.
+                if (endedFrom != null && initialState.end != null && targetState.end == null) {
+                    fadeIn(tween(600, delayMillis = 350)) togetherWith fadeOut(tween(400))
+                } else {
+                    fadeIn(tween(300)) togetherWith fadeOut(tween(200))
+                }
+            },
+            label = "screen",
+        ) { (shownPage, shownEnd, shownMode) ->
+            val sharedDial = Modifier.sharedElement(rememberSharedContentState("dial"), this@AnimatedContent)
+            when {
+                shownPage == Page.Settings -> {
+                    val promoted = NotificationManagerCompat.from(context).canPostPromotedNotifications()
+                    val access = ringer.hasAccess()
+                    val notify = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                    val calendar = CalendarRepo.hasPermission(context)
+                    val installs = context.packageManager.canRequestPackageInstalls()
+                    val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    SettingsScreen(
+                        buildList {
+                            add(Setting("Do Not Disturb access", if (access) "Allowed" else "Needed to silence your phone", if (access) "Change" else "Allow", !access) {
+                                context.openDndAccess()
                             })
-                            add(Setting("Not in the Now Bar?", "Turn on Live notifications for all apps", "Open", false) {
-                                context.open(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                            add(Setting("Notifications", if (notify) "Allowed" else "Needed for the countdown", if (notify) "Change" else "Allow", !notify) {
+                                context.open(notificationSettings)
                             })
-                        }
-                        add(Setting("App updates", if (installs) "Can install" else "Allow installing updates", if (installs) "Change" else "Allow", !installs) {
-                            context.open(context.appSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
-                        })
-                        val found = release
-                        add(Setting("Check for updates", found?.let { "${it.version} is ready" } ?: "Checked daily", if (found != null) "Install" else "Check", found != null) {
-                            if (found != null) install(found) else checkForUpdate(true)
-                        })
+                            add(Setting("Calendar", if (calendar) "Allowed" else "Needed to pick events", if (calendar) "Change" else "Allow", !calendar) {
+                                context.open(context.appSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+                            })
+                            if (Build.VERSION.SDK_INT >= 36) {
+                                add(Setting("Live countdown", if (promoted) "Allowed by Android" else "Turn on Live Updates", "Open", !promoted) {
+                                    context.open(
+                                        Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                        notificationSettings,
+                                    )
+                                })
+                                add(Setting("Not in the Now Bar?", "Turn on Live notifications for all apps", "Open", false) {
+                                    context.open(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                                })
+                            }
+                            add(Setting("App updates", if (installs) "Can install" else "Allow installing updates", if (installs) "Change" else "Allow", !installs) {
+                                context.open(context.appSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
+                            })
+                            val found = release
+                            add(Setting("Check for updates", found?.let { "${it.version} is ready" } ?: "Checked daily", if (found != null) "Install" else "Check", found != null) {
+                                if (found != null) install(found) else checkForUpdate(true)
+                            })
+                        },
+                        updateStatus,
+                    ) { page = Page.Main }
+                }
+                shownEnd != null -> ActiveScreen(
+                    shownMode, now, shownEnd,
+                    onExtend = { Engine.extend(context, 15); revision++ },
+                    onEnd = {
+                        endedFrom = Arc((now % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(), (shownEnd - now) / TimeRules.MINUTE.toFloat(), shownEnd - now)
+                        Engine.endNow(context)
+                        revision++
                     },
-                    updateStatus,
-                ) { page = Page.Main }
-            }
-            active && activeEnd != null -> ActiveScreen(
-                Sessions.desiredMode(sessions, now) ?: mode, now, activeEnd,
-                onExtend = { Engine.extend(context, 15); revision++ },
-                onEnd = { sweepHome = true; Engine.endNow(context); revision++ },
-                onPlan = { planning = true },
-                onSettings = { page = Page.Settings },
-            )
-            else -> HomeScreen(
-                HomeState(
-                    mode, now, laterStart, end,
-                    eventTitle = event?.title ?: "Calendar",
-                    eventWhen = when {
-                        event == null -> ""
-                        event.begin <= now -> "ends"
-                        else -> "starts"
-                    },
-                    eventDetail = when {
-                        !CalendarRepo.hasPermission(context) -> "Connect"
-                        event == null -> "No events"
-                        event.begin <= now -> TimeRules.format(event.end)
-                        else -> TimeRules.format(event.begin)
-                    },
-                    upcomingDetail = upcoming.firstOrNull()?.let { "${upcoming.size} set, next ${TimeRules.format(it.start)}" } ?: "Nothing planned",
+                    onPlan = { planning = true },
+                    onSettings = { page = Page.Settings },
                     updateVersion = release?.version,
-                    canReset = pickedEnd != null || laterStart != null,
-                ),
-                HomeActions(
-                    mode = { mode = it; store.mode = it },
-                    step = { minutes ->
-                        // Read pickedEnd here: a fast drag sends several steps before the screen redraws.
-                        val from = laterStart ?: now
-                        val current = pickedEnd?.takeIf { it > from } ?: TimeRules.defaultEnd(from)
-                        pickedEnd = TimeRules.step(TimeRules.clamp(current, from), minutes, from)
-                        label = ""
-                    },
-                    quick = ::quick,
-                    pickStart = ::pickStart,
-                    event = {
-                        if (event == null) {
-                            openCalendar()
-                        } else {
-                            // One tap fills the dial from the event; the button below confirms.
-                            laterStart = event.begin.takeIf { it > System.currentTimeMillis() }
-                            pickedEnd = event.end
-                            label = event.title
-                        }
-                    },
-                    upcoming = { panel = Panel.Upcoming },
-                    calendar = ::openCalendar,
-                    settings = { page = Page.Settings },
-                    installUpdate = { release?.let(::install) },
-                    start = ::start,
-                    reset = ::reset,
-                ),
-                sweepIn = sweepHome,
-                onSwept = { sweepHome = false },
-                onDialPlaced = { dial = it },
-            )
+                    onInstallUpdate = { release?.let(::install) },
+                    dialModifier = sharedDial,
+                )
+                else -> HomeScreen(
+                    HomeState(
+                        mode, now, laterStart, end,
+                        eventTitle = event?.title ?: "Calendar",
+                        eventWhen = when {
+                            event == null -> ""
+                            event.begin <= now -> "ends"
+                            else -> "starts"
+                        },
+                        eventDetail = when {
+                            !CalendarRepo.hasPermission(context) -> "Connect"
+                            event == null -> "No events"
+                            event.begin <= now -> TimeRules.format(event.end)
+                            else -> TimeRules.format(event.begin)
+                        },
+                        upcomingDetail = upcoming.firstOrNull()?.let { "${upcoming.size} set, next ${TimeRules.format(it.start)}" } ?: "Nothing planned",
+                        updateVersion = release?.version,
+                        canReset = pickedEnd != null || laterStart != null,
+                    ),
+                    HomeActions(
+                        mode = { mode = it; store.mode = it },
+                        step = { minutes ->
+                            // Read pickedEnd here: a fast drag sends several steps before the screen redraws.
+                            val from = laterStart ?: now
+                            val current = pickedEnd?.takeIf { it > from } ?: TimeRules.defaultEnd(from)
+                            pickedEnd = TimeRules.step(TimeRules.clamp(current, from), minutes, from)
+                            label = ""
+                        },
+                        quick = ::quick,
+                        pickStart = ::pickStart,
+                        event = {
+                            if (event == null) {
+                                openCalendar()
+                            } else {
+                                // One tap fills the dial from the event; the button below confirms.
+                                laterStart = event.begin.takeIf { it > System.currentTimeMillis() }
+                                pickedEnd = event.end
+                                label = event.title
+                            }
+                        },
+                        upcoming = { panel = Panel.Upcoming },
+                        calendar = ::openCalendar,
+                        settings = { page = Page.Settings },
+                        installUpdate = { release?.let(::install) },
+                        start = ::start,
+                        reset = ::reset,
+                    ),
+                    onDialPlaced = { dial = it },
+                    dialModifier = sharedDial,
+                    morphFrom = endedFrom,
+                )
+            }
         }
     }
 

@@ -3,10 +3,6 @@ package com.alwaysmod.mutelio.ui
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.EaseOutBack
-import androidx.compose.animation.core.Animatable
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -150,12 +146,7 @@ private fun RollingTime(time: Long) {
 }
 
 @Composable
-fun HomeScreen(state: HomeState, actions: HomeActions, sweepIn: Boolean = false, onSwept: () -> Unit = {}, onDialPlaced: (Rect) -> Unit = {}) {
-    val reveal = remember { Animatable(if (sweepIn) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        reveal.animateTo(1f, tween(600, easing = EaseOutBack))
-        onSwept()
-    }
+fun HomeScreen(state: HomeState, actions: HomeActions, onDialPlaced: (Rect) -> Unit = {}, dialModifier: Modifier = Modifier, morphFrom: Arc? = null) {
     val view = LocalView.current
     val start = state.laterStart ?: state.now
     // The track and the length shown count from the last five-minute mark.
@@ -185,9 +176,10 @@ fun HomeScreen(state: HomeState, actions: HomeActions, sweepIn: Boolean = false,
                 startMinute = (from % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(),
                 spanMinutes = span,
                 description = "Ends at ${TimeRules.format(state.end)}",
-                modifier = Modifier.onGloballyPositioned { onDialPlaced(it.boundsInRoot()) },
+                modifier = dialModifier.onGloballyPositioned { onDialPlaced(it.boundsInRoot()) },
+                morphFrom = morphFrom,
+                leaving = { morphFrom?.let { CountdownCentre(it.left) } },
                 onTurn = actions.step,
-                reveal = { reveal.value },
             ) {
                 // Equal space above and below keeps the time itself in the middle of the ring.
                 val side = with(LocalDensity.current) { 58.sp.toDp() }
