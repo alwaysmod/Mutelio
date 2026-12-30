@@ -48,7 +48,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import com.alwaysmod.mutelio.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -134,7 +136,7 @@ fun Pill(
     height: Dp = 48.dp,
     brush: Brush? = null,
     fill: Boolean = true,
-    textSize: TextUnit? = null,
+    icon: Int? = null,
     onClick: () -> Unit,
 ) {
     Card(
@@ -143,13 +145,18 @@ fun Pill(
         brush = brush ?: if (primary) Action else Panel,
         onClick = onClick,
     ) {
+        // Drawn, because a symbol typed as text sits wherever its font puts it.
+        if (icon != null) {
+            Icon(painterResource(icon), null, Modifier.align(Alignment.CenterHorizontally), if (primary) OnCyan else Ink)
+            return@Card
+        }
         Text(
             text,
             (if (fill) Modifier.fillMaxWidth() else Modifier).padding(horizontal = if (fill) 4.dp else 18.dp, vertical = 8.dp),
             color = if (primary) OnCyan else Ink,
             fontFamily = Figtree,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = textSize ?: if (height >= 60.dp) 20.sp else 17.sp,
+            fontSize = if (height >= 60.dp) 20.sp else 17.sp,
             textAlign = TextAlign.Center,
         )
     }
@@ -164,7 +171,7 @@ fun QuickPill(minutes: Int, modifier: Modifier = Modifier, height: Dp = 48.dp, o
         if (endless) modifier.semantics { contentDescription = "Until turned off" } else modifier,
         primary = true,
         height = height,
-        textSize = if (endless) 26.sp else null,
+        icon = if (endless) R.drawable.ic_forever else null,
         onClick = onClick,
     )
 }
