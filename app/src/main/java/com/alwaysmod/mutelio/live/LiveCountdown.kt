@@ -73,7 +73,7 @@ object LiveCountdown {
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
-            // Same category LivePush uses successfully on One UI.
+            // One UI accepts this category for a live countdown.
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setRequestPromotedOngoing(true)
