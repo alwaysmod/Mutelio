@@ -95,4 +95,27 @@ class TimeRulesTest {
         assertEquals(end - 24 * m, TimeRules.nextTick(end, end - 24 * m - 1))
         assertEquals(end, TimeRules.nextTick(end, end - 30_000))
     }
+
+    @Test fun `the end shown does not creep while the start of the track is held`() {
+        val from = at(10, 20)
+        assertEquals(at(10, 50), TimeRules.shownEnd(null, from, at(10, 21)))
+        assertEquals(at(10, 50), TimeRules.shownEnd(null, from, at(10, 41)))
+    }
+
+    @Test fun `the end shown stays ahead of now`() {
+        assertEquals(at(11, 0), TimeRules.shownEnd(null, at(10, 20), at(10, 56)))
+    }
+
+    @Test fun `the dial holds at most eight hours from the start of its track`() {
+        assertEquals(at(18, 20), TimeRules.shownEnd(at(19, 0), at(10, 20), at(10, 41)))
+    }
+
+    @Test fun `counts the full turns under the one being drawn`() {
+        assertEquals(0, TimeRules.turnsUnder(5f))
+        assertEquals(0, TimeRules.turnsUnder(60f))
+        assertEquals(1, TimeRules.turnsUnder(60.5f))
+        assertEquals(1, TimeRules.turnsUnder(120f))
+        assertEquals(7, TimeRules.turnsUnder(480f))
+        assertEquals(0, TimeRules.turnsUnder(0f))
+    }
 }

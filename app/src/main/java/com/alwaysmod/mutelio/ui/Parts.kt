@@ -15,6 +15,7 @@ import androidx.compose.animation.core.Animatable
 import android.view.HapticFeedbackConstants
 import com.alwaysmod.mutelio.ui.theme.Cyan
 import com.alwaysmod.mutelio.core.QuickMute
+import com.alwaysmod.mutelio.core.Download
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -167,14 +169,52 @@ fun QuickPill(minutes: Int, modifier: Modifier = Modifier, height: Dp = 48.dp, o
     )
 }
 
+/** Offers a new version, and shows how far its download has got. */
+@Composable
+fun UpdatePill(version: String, download: Download?, onInstall: () -> Unit) {
+    if (download == null) {
+        Pill("New Update! Install $version", Modifier.fillMaxWidth(), primary = true, onClick = onInstall)
+        return
+    }
+    Card(Modifier.fillMaxWidth().heightIn(min = 48.dp), corner = 24.dp) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 10.dp)) {
+            Text(
+                "Downloading $version\u2026" + download.percent?.let { " $it%" }.orEmpty(),
+                Modifier.fillMaxWidth(), color = Ink, fontFamily = Figtree, fontSize = 16.sp, textAlign = TextAlign.Center,
+            )
+            DownloadBar(download, Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun DownloadBar(download: Download, modifier: Modifier = Modifier) {
+    val bar = modifier.fillMaxWidth()
+    val percent = download.percent
+    if (percent == null) {
+        LinearProgressIndicator(bar, color = Cyan, trackColor = Well)
+    } else {
+        LinearProgressIndicator({ percent / 100f }, bar, color = Cyan, trackColor = Well, drawStopIndicator = {})
+    }
+}
+
 /** A list row with a title, a line of detail and one button. */
 @Composable
-fun EntryRow(title: String, detail: String, action: String, primary: Boolean = false, padding: Dp = 16.dp, onClick: () -> Unit) {
+fun EntryRow(
+    title: String,
+    detail: String,
+    action: String,
+    primary: Boolean = false,
+    padding: Dp = 16.dp,
+    download: Download? = null,
+    onClick: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = padding), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, color = Ink, fontFamily = Figtree, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 Text(detail, color = Muted, fontFamily = Figtree, fontSize = 16.sp)
+                download?.let { DownloadBar(it, Modifier.padding(top = 6.dp)) }
             }
             Pill(action, primary = primary, brush = if (primary) null else SolidColor(Well), fill = false, onClick = onClick)
         }

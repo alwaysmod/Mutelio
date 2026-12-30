@@ -40,7 +40,7 @@ object Engine {
             val actual = controller.current()
             store.ringer = RingerPlan.settle(before, change, actual)
             // After the switch, and only once it has taken: a silent phone would swallow the buzz.
-            if (change.buzz && actual == Ringer.NORMAL) Buzzer(context).twice()
+            if (change.buzz && actual == Ringer.NORMAL) Buzzer(context).once()
         } catch (e: SecurityException) {
             // Do Not Disturb access was withdrawn; keep the old state so it is retried next time.
             Log.w("Mutelio", "Cannot change the ringer", e)

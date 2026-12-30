@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.alwaysmod.mutelio.R
+import com.alwaysmod.mutelio.core.Download
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.TimeRules
 import com.alwaysmod.mutelio.ui.theme.Ink
@@ -50,7 +51,8 @@ fun CountdownCentre(left: Long, modifier: Modifier = Modifier, since: Long? = nu
         Text(
             if (endless) "\u221e" else countdown(left),
             color = Ink, style = FixedDigits, fontFamily = Barlow,
-            fontSize = if (endless) 112.sp else 65.sp, fontWeight = FontWeight.SemiBold,
+            // Over an hour there are two more characters, which must clear the hour segments.
+            fontSize = if (endless) 112.sp else if (left >= 60 * TimeRules.MINUTE) 54.sp else 65.sp, fontWeight = FontWeight.SemiBold,
         )
         Box(Modifier.height(side), contentAlignment = Alignment.TopCenter) {
             val under = if (!endless) "left" else since?.let { "since ${TimeRules.format(it)}" }.orEmpty()
@@ -69,6 +71,7 @@ fun ActiveScreen(
     onPlan: () -> Unit,
     onSettings: () -> Unit,
     updateVersion: String? = null,
+    download: Download? = null,
     onInstallUpdate: () -> Unit = {},
     dialModifier: Modifier = Modifier,
     /** When a timer with no end began. */
@@ -85,7 +88,7 @@ fun ActiveScreen(
 
     Screen {
         Header("Mutelio") { IconButton(onSettings) { Icon(painterResource(R.drawable.ic_settings), "Settings", tint = Ink) } }
-        updateVersion?.let { Pill("Install Mutelio $it", Modifier.fillMaxWidth(), primary = true, onClick = onInstallUpdate) }
+        updateVersion?.let { UpdatePill(it, download, onInstallUpdate) }
         // As tall as the set-timer screen's Silent / Vibrate tabs, so the two dials sit in the same place.
         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
             Text(
@@ -102,6 +105,7 @@ fun ActiveScreen(
                 description = if (endless) "No end time" else "${TimeRules.duration(left)} left",
                 modifier = dialModifier,
                 reveal = { reveal.value },
+                laps = !endless,
                 breathing = true,
                 onTurn = onTurn.takeUnless { endless },
             ) {

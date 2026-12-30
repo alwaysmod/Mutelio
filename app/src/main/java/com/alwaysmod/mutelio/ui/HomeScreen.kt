@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alwaysmod.mutelio.R
+import com.alwaysmod.mutelio.core.Download
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.QuickMute
 import com.alwaysmod.mutelio.core.TimeRules
@@ -61,6 +62,8 @@ import com.alwaysmod.mutelio.ui.theme.Muted
 data class HomeState(
     val mode: Mode,
     val now: Long,
+    /** Where the dial's track starts: a five-minute mark, held while the screen is up. */
+    val from: Long,
     /** Null means "start now". */
     val laterStart: Long?,
     val end: Long,
@@ -70,6 +73,7 @@ data class HomeState(
     val eventDetail: String,
     val upcomingDetail: String,
     val updateVersion: String?,
+    val download: Download? = null,
     val canReset: Boolean = false,
 )
 
@@ -149,8 +153,8 @@ private fun RollingTime(time: Long) {
 fun HomeScreen(state: HomeState, actions: HomeActions, onDialPlaced: (Rect) -> Unit = {}, dialModifier: Modifier = Modifier, morphFrom: Arc? = null) {
     val view = LocalView.current
     val start = state.laterStart ?: state.now
-    // The track and the length shown count from the last five-minute mark.
-    val from = TimeRules.floor(start)
+    // The track and the length shown count from the same held mark.
+    val from = state.from
     val span by animateFloatAsState(
         (state.end - from) / TimeRules.MINUTE.toFloat(),
         spring(stiffness = Spring.StiffnessMediumLow), label = "span",
@@ -168,7 +172,7 @@ fun HomeScreen(state: HomeState, actions: HomeActions, onDialPlaced: (Rect) -> U
             IconButton(actions.calendar) { Icon(painterResource(R.drawable.ic_calendar), "Calendar events", tint = Ink) }
             IconButton(actions.settings) { Icon(painterResource(R.drawable.ic_settings), "Settings", tint = Ink) }
         }
-        state.updateVersion?.let { Pill("Install Mutelio $it", Modifier.fillMaxWidth(), primary = true, onClick = actions.installUpdate) }
+        state.updateVersion?.let { UpdatePill(it, state.download, actions.installUpdate) }
         ModeTabs(state.mode, actions.mode)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Dial(

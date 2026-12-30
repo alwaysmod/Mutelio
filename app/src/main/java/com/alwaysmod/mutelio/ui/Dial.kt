@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.alwaysmod.mutelio.core.Mode
+import com.alwaysmod.mutelio.core.TimeRules
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -60,7 +62,8 @@ const val MORPH_MILLIS = 900
 
 /**
  * A clock-face dial: the ring runs from [startMinute] (minute hand position) for [spanMinutes],
- * full once it passes an hour. Dragging reports whole 5-minute steps through [onTurn].
+ * going round again for each further hour, with the whole hours counted in segments inside it.
+ * Without [laps] it just stays full, for a timer with no end. Dragging reports whole 5-minute steps through [onTurn].
  */
 @Composable
 fun Dial(
@@ -73,6 +76,7 @@ fun Dial(
     /** How much of the ring is drawn, for the sweep in and out. Read while drawing only. */
     reveal: () -> Float = { 1f },
     breathing: Boolean = false,
+    laps: Boolean = true,
     /** The ring of the dial this one replaces: it refills from that while the rest fades in. */
     morphFrom: Arc? = null,
     /** What the replaced dial had in its middle, to fade out before [center] fades in. */
@@ -101,9 +105,11 @@ fun Dial(
         old.startMinute + (Math.floorMod((startMinute - old.startMinute + 30).toInt(), 60) - 30) * morph.value
     }
     fun spanNow() = if (old == null) spanMinutes else {
-        lerp(old.spanMinutes.coerceIn(0f, 60f), spanMinutes.coerceIn(0f, 60f), morph.value)
+        lerp(old.spanMinutes.coerceIn(0f, if (old.left == TimeRules.FOREVER) 60f else Float.MAX_VALUE), if (laps) spanMinutes else spanMinutes.coerceIn(0f, 60f), morph.value)
     }
-    fun degrees() = (spanNow().coerceIn(0f, 60f) * 6f * reveal()).coerceIn(0f, 360f)
+    fun shownSpan() = spanNow() * reveal()
+    fun turnsUnder() = if (laps) TimeRules.turnsUnder(shownSpan()) else 0
+    fun degrees() = ((shownSpan() - turnsUnder() * 60).coerceIn(0f, 60f) * 6f).coerceIn(0f, 360f)
 
     Box(
         modifier.widthIn(max = 296.dp).fillMaxWidth().aspectRatio(1f).semantics { contentDescription = description },
@@ -156,10 +162,26 @@ fun Dial(
             }
             drawCircle(Brush.radialGradient(listOf(Color(0xFF14171E), Color(0xFF1E232C)), c, 124 * u), 124 * u, c)
             drawCircle(Color(0xFF333B49), 124 * u, c, style = Stroke(14 * u))
-            drawCircle(
-                Color(0xFF7E8BA0), 110 * u, c,
-                style = Stroke(1.5f * u, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(u, 6 * u))),
-            )
+            if (laps) {
+                // One segment for each hour the phone can stay quiet, lit as the turns fill up.
+                val hours = (TimeRules.MAX_LENGTH / (60 * TimeRules.MINUTE)).toInt()
+                val full = (shownSpan() / 60f).toInt()
+                val fill = Brush.linearGradient(listOf(from, to), Offset(40 * u, 30 * u), Offset(260 * u, 270 * u))
+                val each = 360f / hours
+                for (i in 0 until hours) {
+                    drawArc(
+                        if (i < full) fill else SolidColor(Color(0xFF2C3341)),
+                        i * each - 90f + 6f, each - 12f, useCenter = false,
+                        topLeft = c - Offset(112 * u, 112 * u), size = Size(224 * u, 224 * u),
+                        style = Stroke(4 * u, cap = StrokeCap.Round),
+                    )
+                }
+            } else {
+                drawCircle(
+                    Color(0xFF7E8BA0), 110 * u, c,
+                    style = Stroke(1.5f * u, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(u, 6 * u))),
+                )
+            }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = breath?.value ?: 1f }) {
             val u = size.width / 300f
@@ -182,6 +204,13 @@ fun Dial(
             val u = size.width / 300f
             val c = Offset(size.width / 2f, size.height / 2f)
             val sweep = degrees()
+            // The turns already filled stay underneath, dimmed.
+            if (turnsUnder() > 0) {
+                drawCircle(
+                    Brush.linearGradient(listOf(from, to), Offset(40 * u, 30 * u), Offset(260 * u, 270 * u)),
+                    124 * u, c, alpha = 0.28f, style = Stroke(14 * u),
+                )
+            }
             if (sweep > 0f) {
                 val start = startNow() * 6f - 90f
                 drawArc(
@@ -192,7 +221,7 @@ fun Dial(
                 )
             }
             if (onTurn != null) {
-                val a = (startNow() + spanNow() * reveal()) * PI.toFloat() / 30f
+                val a = (startNow() + shownSpan()) * PI.toFloat() / 30f
                 val knob = c + Offset(sin(a), -cos(a)) * (124 * u)
                 drawCircle(to, 14.5f * u * morph.value, knob)
                 drawCircle(Color.White, 9.5f * u * morph.value, knob)

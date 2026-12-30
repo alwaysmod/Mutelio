@@ -2,6 +2,7 @@ package com.alwaysmod.mutelio.core
 
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.ceil
 
 /** All instants are epoch milliseconds. Every real time zone offset is a multiple of 5 minutes,
  *  so rounding the epoch value lands on the clock's 5-minute marks in any zone. */
@@ -28,6 +29,14 @@ object TimeRules {
     fun defaultEnd(start: Long) = floor(start) + 30 * MINUTE
 
     fun clamp(end: Long, start: Long) = end.coerceIn(firstEnd(start), latestEnd(start))
+
+    /** The end the set-timer dial shows. [from] is where its track starts, held while the screen is
+     *  up, so the default end stays put too; the end is still kept ahead of [start]. */
+    fun shownEnd(picked: Long?, from: Long, start: Long): Long =
+        clamp(picked?.takeIf { it > start } ?: defaultEnd(from), start).coerceAtMost(latestEnd(from))
+
+    /** How many whole turns of the dial lie under the one being drawn for [minutes]. */
+    fun turnsUnder(minutes: Float): Int = (ceil(minutes / 60f).toInt() - 1).coerceAtLeast(0)
 
     /** Moves by [minutes]; an end that is off the marks (from a calendar event) lands back on them. */
     fun step(end: Long, minutes: Int, start: Long): Long = clamp(moved(end, minutes), start)

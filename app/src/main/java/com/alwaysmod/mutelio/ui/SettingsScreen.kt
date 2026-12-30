@@ -15,11 +15,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alwaysmod.mutelio.BuildConfig
+import com.alwaysmod.mutelio.core.Download
 import com.alwaysmod.mutelio.ui.theme.Cyan
 import com.alwaysmod.mutelio.ui.theme.Figtree
 import com.alwaysmod.mutelio.ui.theme.Muted
 
-data class Setting(val title: String, val detail: String, val action: String, val needed: Boolean, val onClick: () -> Unit)
+data class Setting(val title: String, val detail: String, val action: String, val needed: Boolean, val download: Download? = null, val onClick: () -> Unit)
 
 @Composable
 fun SettingsScreen(settings: List<Setting>, updateStatus: String, onBack: () -> Unit) {
@@ -37,6 +38,6 @@ fun SettingsScreen(settings: List<Setting>, updateStatus: String, onBack: () -> 
         }
     }) {
         Header("Settings", onBack)
-        settings.forEach { EntryRow(it.title, it.detail, it.action, primary = it.needed, padding = 10.dp, onClick = it.onClick) }
+        settings.forEach { EntryRow(it.title, it.detail, it.action, primary = it.needed, padding = 10.dp, download = it.download, onClick = it.onClick) }
     }
 }

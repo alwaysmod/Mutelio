@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import com.alwaysmod.mutelio.BuildConfig
+import com.alwaysmod.mutelio.core.Download
 import com.alwaysmod.mutelio.core.Versions
 import java.io.File
 import java.io.IOException
@@ -37,12 +38,25 @@ object Updater {
     }
 
     /** Downloads and hands the APK to Android, which checks its signature and asks the user. */
-    fun install(context: Context, release: Release) {
+    fun install(context: Context, release: Release, onProgress: (Download) -> Unit = {}) {
         val file = File(context.cacheDir, "update.apk")
         val connection = open(release.url)
         try {
             if (connection.responseCode != 200) throw IOException("Download failed (${connection.responseCode})")
-            connection.inputStream.use { input -> file.outputStream().use(input::copyTo) }
+            val total = connection.contentLengthLong
+            connection.inputStream.use { input ->
+                file.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                        done += read
+                        onProgress(Download.of(done, total))
+                    }
+                }
+            }
         } finally {
             connection.disconnect()
         }

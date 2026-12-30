@@ -43,6 +43,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.alwaysmod.mutelio.alarm.Engine
 import com.alwaysmod.mutelio.calendar.CalendarEvent
 import com.alwaysmod.mutelio.calendar.CalendarRepo
+import com.alwaysmod.mutelio.core.Download
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.QuickMute
 import com.alwaysmod.mutelio.core.Session
@@ -76,9 +77,12 @@ fun App() {
     // Ticks once a second, only while the app is on screen.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var revision by remember { mutableIntStateOf(0) }
+    // When the set-timer screen last came up: its track starts here and does not follow the clock.
+    var opened by remember { mutableLongStateOf(now) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            opened = System.currentTimeMillis()
             while (true) {
                 now = System.currentTimeMillis()
                 delay(1000 - now % 1000)
@@ -97,6 +101,7 @@ fun App() {
     var askAccess by remember { mutableStateOf(false) }
     var release by remember { mutableStateOf<Release?>(null) }
     var updateStatus by remember { mutableStateOf("") }
+    var download by remember { mutableStateOf<Download?>(null) }
     /** A timer just set: the face plays over the dial, then maybe the app gets out of the way. */
     var shushing by remember { mutableStateOf<Leaving?>(null) }
     var dial by remember { mutableStateOf(Rect.Zero) }
@@ -111,7 +116,8 @@ fun App() {
 
     laterStart?.let { if (it <= now) laterStart = null }
     val start = laterStart ?: now
-    val end = TimeRules.clamp(pickedEnd?.takeIf { it > start } ?: TimeRules.defaultEnd(start), start)
+    val from = TimeRules.floor(laterStart ?: opened)
+    val end = TimeRules.shownEnd(pickedEnd, from, start)
 
     val minute = now / TimeRules.MINUTE
     val events = remember(minute, revision) { CalendarRepo.upcoming(context, now) }
@@ -131,14 +137,16 @@ fun App() {
     LaunchedEffect(Unit) { checkForUpdate(false) }
 
     fun install(found: Release) {
+        if (download != null) return
         if (!context.packageManager.canRequestPackageInstalls()) {
             Toast.makeText(context, "Allow Mutelio to install updates, then tap Install again", Toast.LENGTH_LONG).show()
             context.open(context.appSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
             return
         }
+        download = Download(null)
         scope.launch {
-            Toast.makeText(context, "Downloading ${found.version}\u2026", Toast.LENGTH_SHORT).show()
-            withContext(Dispatchers.IO) { runCatching { Updater.install(context.applicationContext, found) } }
+            withContext(Dispatchers.IO) { runCatching { Updater.install(context.applicationContext, found) { download = it } } }
+                .also { download = null }
                 .onFailure { Toast.makeText(context, "Update failed: ${it.message}", Toast.LENGTH_LONG).show() }
         }
     }
@@ -170,6 +178,7 @@ fun App() {
         laterStart = null
         pickedEnd = null
         label = ""
+        opened = System.currentTimeMillis()
     }
 
     // Gets out of the way only when nothing is waiting on an answer; the chip needs notifications.
@@ -250,6 +259,9 @@ fun App() {
     BackHandler(page == Page.Settings) { page = Page.Main }
     BackHandler(page == Page.Main && planning && activeEnd != null) { planning = false }
 
+    // The set-timer screen comes back when a timer ends, or to plan another one.
+    LaunchedEffect(activeEnd == null, planning) { opened = System.currentTimeMillis() }
+
     // The home screen stays up while the face plays over its dial.
     val showActive = activeEnd != null && !planning && shushing == null
     // The dial is shared by both screens: it stays put while everything around it cross-fades.
@@ -306,7 +318,9 @@ fun App() {
                                 context.open(context.appSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
                             })
                             val found = release
-                            add(Setting("Check for updates", found?.let { "${it.version} is ready" } ?: "Checked daily", if (found != null) "Install" else "Check", found != null) {
+                            val detail = download?.let { d -> "Downloading" + d.percent?.let { " $it%" }.orEmpty() }
+                                ?: found?.let { "${it.version} is ready" } ?: "Checked daily"
+                            add(Setting("Check for updates", detail, if (found != null) "Install" else "Check", found != null, download) {
                                 if (found != null) install(found) else checkForUpdate(true)
                             })
                         },
@@ -325,6 +339,7 @@ fun App() {
                     onPlan = { planning = true },
                     onSettings = { page = Page.Settings },
                     updateVersion = release?.version,
+                    download = download,
                     onInstallUpdate = { release?.let(::install) },
                     dialModifier = sharedDial,
                     since = Sessions.active(sessions, now).filter { it.end == TimeRules.FOREVER }.minOfOrNull { it.start },
@@ -333,7 +348,7 @@ fun App() {
                 )
                 else -> HomeScreen(
                     HomeState(
-                        mode, now, laterStart, end,
+                        mode, now, from, laterStart, end,
                         eventTitle = event?.title ?: "Calendar",
                         eventWhen = when {
                             event == null -> ""
@@ -348,15 +363,17 @@ fun App() {
                         },
                         upcomingDetail = upcoming.firstOrNull()?.let { "${upcoming.size} set, next ${TimeRules.format(it.start)}" } ?: "Nothing planned",
                         updateVersion = release?.version,
+                        download = download,
                         canReset = pickedEnd != null || laterStart != null,
                     ),
                     HomeActions(
                         mode = { mode = it; store.mode = it },
                         step = { minutes ->
                             // Read pickedEnd here: a fast drag sends several steps before the screen redraws.
-                            val from = laterStart ?: now
-                            val current = pickedEnd?.takeIf { it > from } ?: TimeRules.defaultEnd(from)
-                            pickedEnd = TimeRules.step(TimeRules.clamp(current, from), minutes, from)
+                            val begins = laterStart ?: now
+                            val track = TimeRules.floor(laterStart ?: opened)
+                            val current = TimeRules.shownEnd(pickedEnd, track, begins)
+                            pickedEnd = TimeRules.step(current, minutes, begins).coerceAtMost(TimeRules.latestEnd(track))
                             label = ""
                         },
                         quick = ::quick,
