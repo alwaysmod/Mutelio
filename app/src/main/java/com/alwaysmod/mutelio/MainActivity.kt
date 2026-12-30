@@ -9,14 +9,14 @@ import com.alwaysmod.mutelio.alarm.Engine
 import com.alwaysmod.mutelio.quick.QuickShortcuts
 import com.alwaysmod.mutelio.ui.App
 import com.alwaysmod.mutelio.ui.theme.MutelioTheme
-import com.alwaysmod.mutelio.update.UpdateWorker
+import com.alwaysmod.mutelio.update.UpdateJob
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         super.onCreate(savedInstanceState)
-        UpdateWorker.schedule(this)
+        UpdateJob.schedule(this)
         QuickShortcuts.publish(this)
         setContent { MutelioTheme { App() } }
     }
