@@ -140,8 +140,6 @@ fun Dial(
                     style = Stroke(14 * u, cap = StrokeCap.Round),
                 )
             }
-            // Marks where the time starts (now), so it stays visible once the ring is full.
-            drawLine(Color.White, at(startMinute, 114f), at(startMinute, 134f), 3 * u, StrokeCap.Round)
             if (onTurn != null) {
                 val knob = at(startMinute + spanMinutes, 124f)
                 drawCircle(to, 14.5f * u, knob)
