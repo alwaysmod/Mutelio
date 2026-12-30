@@ -70,4 +70,28 @@ class TimeRulesTest {
         assertEquals("2 h 5 min", TimeRules.duration(125 * 60_000L))
         assertEquals("1 min", TimeRules.duration(20_000L))
     }
+
+    @Test fun `writes time left as hours and minutes, rounding up`() {
+        val m = TimeRules.MINUTE
+        assertEquals("10h 20m", TimeRules.left(620 * m))
+        assertEquals("2h 0m", TimeRules.left(120 * m))
+        assertEquals("25m", TimeRules.left(24 * m + 1))
+        assertEquals("1h 0m", TimeRules.left(59 * m + 30_000))
+    }
+
+    @Test fun `measures progress through a timer out of a thousand`() {
+        assertEquals(0, TimeRules.progress(1_000, 2_000, 1_000))
+        assertEquals(250, TimeRules.progress(1_000, 2_000, 1_250))
+        assertEquals(1000, TimeRules.progress(1_000, 2_000, 5_000))
+        assertEquals(0, TimeRules.progress(1_000, 2_000, 0))
+        assertEquals(1000, TimeRules.progress(2_000, 2_000, 2_000))
+    }
+
+    @Test fun `updates again when the minutes left change`() {
+        val m = TimeRules.MINUTE
+        val end = 100 * m
+        assertEquals(end - 24 * m, TimeRules.nextTick(end, end - 25 * m))
+        assertEquals(end - 24 * m, TimeRules.nextTick(end, end - 24 * m - 1))
+        assertEquals(end, TimeRules.nextTick(end, end - 30_000))
+    }
 }

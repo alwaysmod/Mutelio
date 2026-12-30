@@ -50,6 +50,11 @@ class SessionStore(context: Context) {
         get() = prefs.getBoolean("setupDone", false)
         set(value) = prefs.edit().putBoolean("setupDone", value).apply()
 
+    /** When the current quiet stretch began, so the progress bar doesn't jump as timers overlap. */
+    var quietSince: Long?
+        get() = prefs.getLong("quietSince", 0).takeIf { it > 0 }
+        set(value) = prefs.edit().putLong("quietSince", value ?: 0).apply()
+
     var lastUpdateCheck: Long
         get() = prefs.getLong("lastUpdateCheck", 0)
         set(value) = prefs.edit().putLong("lastUpdateCheck", value).apply()

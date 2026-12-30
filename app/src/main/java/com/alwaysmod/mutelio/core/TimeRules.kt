@@ -52,6 +52,19 @@ object TimeRules {
         return ceil(next).takeIf { next - now <= WINDOW }
     }
 
+    /** Time left as the notification writes it: "10h 20m", or "20m" under an hour. */
+    fun left(millis: Long): String {
+        val total = (millis + MINUTE - 1) / MINUTE
+        return if (total < 60) "${total}m" else "${total / 60}h ${total % 60}m"
+    }
+
+    /** How far [now] is from [start] to [end], out of 1000. */
+    fun progress(start: Long, end: Long, now: Long): Int =
+        if (end <= start) 1000 else ((now - start) * 1000 / (end - start)).coerceIn(0L, 1000L).toInt()
+
+    /** When [left] next reads differently. */
+    fun nextTick(end: Long, now: Long): Long = end - (end - now - 1) / MINUTE * MINUTE
+
     fun duration(millis: Long): String {
         val total = (millis + MINUTE - 1) / MINUTE
         val hours = total / 60

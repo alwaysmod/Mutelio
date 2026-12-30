@@ -1,11 +1,13 @@
 package com.alwaysmod.mutelio.live
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,22 +18,32 @@ import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.Session
 import com.alwaysmod.mutelio.core.Sessions
 import com.alwaysmod.mutelio.core.TimeRules
+import com.alwaysmod.mutelio.data.SessionStore
 
 /**
  * The ongoing countdown: an Android 16 Live Update, plus the extras Samsung's One UI reads for its
- * status chip and Now Bar. The system draws the ticking time, so Mutelio never wakes to update it.
+ * status chip and Now Bar. The system draws the ticking time. The progress bar and "time left" are
+ * redrawn each minute by an alarm that never wakes a sleeping phone.
  */
 object LiveCountdown {
     private const val CHANNEL = "countdown"
     private const val ID = 1
+    /** The app's button blue. */
+    private const val BLUE = 0xFF2FA6EE.toInt()
+    private const val TRACK = 0x40FFFFFF
 
     fun update(context: Context, all: List<Session>, now: Long) {
         val manager = NotificationManagerCompat.from(context)
+        val store = SessionStore(context)
         val end = Sessions.blockEnd(all, now)
         if (end == null) {
+            store.quietSince = null
+            tick(context, null)
             manager.cancel(ID)
             return
         }
+        val since = store.quietSince
+            ?: Sessions.active(all, now).minOf { it.start }.also { store.quietSince = it }
         if (!manager.areNotificationsEnabled()) return
 
         manager.createNotificationChannel(
@@ -41,14 +53,19 @@ object LiveCountdown {
 
         val silent = Sessions.desiredMode(all, now) == Mode.SILENT
         val title = "${if (silent) "Silent" else "Vibrate"} until ${TimeRules.format(end)}"
-        val text = if (silent) "Then back to how it was. Alarms still sound." else "Then back to how it was."
-        val color = if (silent) 0xFF0F8F72.toInt() else 0xFF3563C9.toInt()
+        val text = "${TimeRules.left(end - now)} left"
+        val progress = TimeRules.progress(since, end, now)
 
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_status)
             .setContentTitle(title)
             .setContentText(text)
-            .setColor(color)
+            .setColor(BLUE)
+            .setStyle(
+                NotificationCompat.ProgressStyle()
+                    .addProgressSegment(NotificationCompat.ProgressStyle.Segment(1000).setColor(BLUE))
+                    .setProgress(progress)
+            )
             .setWhen(end)
             .setShowWhen(true)
             .setUsesChronometer(true)
@@ -64,14 +81,26 @@ object LiveCountdown {
                 PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             )
             .addAction(0, "Add 15 min", action(context, AlarmReceiver.EXTEND, 2))
-            .addAction(0, "End now", action(context, AlarmReceiver.END_NOW, 3))
-            .addExtras(samsungExtras(title, text, color, end))
+            .addAction(0, "Cancel timer", action(context, AlarmReceiver.END_NOW, 3))
+            .addExtras(samsungExtras(title, text, progress, end, Icon.createWithResource(context, R.drawable.ic_status)))
             .build()
         markOngoingActivity(notification)
 
         try {
             manager.notify(ID, notification)
         } catch (_: SecurityException) {
+        }
+        tick(context, TimeRules.nextTick(end, now).takeIf { it < end })
+    }
+
+    /** RTC, not RTC_WAKEUP: with the screen off it waits until the phone is awake anyway. */
+    private fun tick(context: Context, at: Long?) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val intent = action(context, AlarmReceiver.TICK, 4)
+        when {
+            at == null -> alarms.cancel(intent)
+            alarms.canScheduleExactAlarms() -> alarms.setExact(AlarmManager.RTC, at, intent)
+            else -> alarms.set(AlarmManager.RTC, at, intent)
         }
     }
 
@@ -81,13 +110,25 @@ object LiveCountdown {
         PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun samsungExtras(title: String, text: String, color: Int, end: Long) = Bundle().apply {
+    private fun samsungExtras(title: String, text: String, progress: Int, end: Long, face: Icon) = Bundle().apply {
         putInt("android.ongoingActivityNoti.style", 1)
-        putInt("android.ongoingActivityNoti.chipBgColor", color)
+        putInt("android.ongoingActivityNoti.chipBgColor", BLUE)
+        putInt("android.ongoingActivityNoti.progress", progress)
+        putInt("android.ongoingActivityNoti.progressMax", 1000)
+        putInt("android.ongoingActivityNoti.progressSegments.progressColor", BLUE)
+        // One segment for the whole track; the colour above fills the part that has passed.
+        putParcelableArray("android.ongoingActivityNoti.progressSegments", arrayOf(Bundle().apply {
+            putFloat("android.ongoingActivityNoti.progressSegments.segmentStart", 0f)
+            putInt("android.ongoingActivityNoti.progressSegments.segmentColor", TRACK)
+        }))
+        // The marker that rides along the bar; One UI shows an arrow otherwise.
+        putParcelable("android.ongoingActivityNoti.progressSegments.icon", face)
+        // Without this One UI leaves the buttons off its card (its own Do Not Disturb sets it).
+        putInt("android.ongoingActivityNoti.actionType", 1)
         putCharSequence("android.ongoingActivityNoti.primaryInfo", title)
         putCharSequence("android.ongoingActivityNoti.secondaryInfo", text)
         putCharSequence("android.ongoingActivityNoti.nowbarPrimaryInfo", title)
-        putCharSequence("android.ongoingActivityNoti.nowbarSecondaryInfo", "Mutelio")
+        putCharSequence("android.ongoingActivityNoti.nowbarSecondaryInfo", text)
         putLong("android.ongoingActivityChronometerBase", end)
         putBoolean("android.ongoingActivityChronometerCountdown", true)
         putBoolean("android.ongoingActivityChronometerStart", true)
