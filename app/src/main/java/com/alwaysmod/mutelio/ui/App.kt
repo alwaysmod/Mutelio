@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -53,15 +52,6 @@ import kotlinx.coroutines.withContext
 
 private enum class Page { Main, Settings }
 private enum class Panel { None, Events, Upcoming }
-
-private fun Context.open(vararg intents: Intent) {
-    for (intent in intents) {
-        if (runCatching { startActivity(intent) }.isSuccess) return
-    }
-    Toast.makeText(this, "Open your phone's Settings to change this", Toast.LENGTH_LONG).show()
-}
-
-private fun Context.appSettings(action: String) = Intent(action, Uri.fromParts("package", packageName, null))
 
 @Composable
 fun App() {
@@ -222,7 +212,7 @@ fun App() {
                 SettingsScreen(
                     buildList {
                         add(Setting("Do Not Disturb access", if (access) "Allowed" else "Needed to silence your phone", if (access) "Change" else "Allow", !access) {
-                            context.open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                            context.openDndAccess()
                         })
                         add(Setting("Notifications", if (notify) "Allowed" else "Needed for the countdown", if (notify) "Change" else "Allow", !notify) {
                             context.open(notificationSettings)
@@ -315,13 +305,15 @@ fun App() {
         Panel.None -> Unit
     }
 
+    FirstRunSetup()
+
     if (askAccess) {
         AlertDialog(
             onDismissRequest = { askAccess = false },
             title = { Text("Allow Do Not Disturb access") },
             text = { Text("Android needs this before Mutelio can silence your phone and switch it back. Turn it on for Mutelio, then come back.") },
             confirmButton = {
-                TextButton({ askAccess = false; context.open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }) { Text("Open settings") }
+                TextButton({ askAccess = false; context.openDndAccess() }) { Text("Open settings") }
             },
             dismissButton = { TextButton({ askAccess = false }) { Text("Not now") } },
         )

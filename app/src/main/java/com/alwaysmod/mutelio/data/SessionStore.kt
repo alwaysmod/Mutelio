@@ -46,6 +46,10 @@ class SessionStore(context: Context) {
         get() = Mode.valueOf(prefs.getString("mode", Mode.SILENT.name)!!)
         set(value) = prefs.edit().putString("mode", value.name).apply()
 
+    var setupDone: Boolean
+        get() = prefs.getBoolean("setupDone", false)
+        set(value) = prefs.edit().putBoolean("setupDone", value).apply()
+
     var lastUpdateCheck: Long
         get() = prefs.getLong("lastUpdateCheck", 0)
         set(value) = prefs.edit().putLong("lastUpdateCheck", value).apply()
