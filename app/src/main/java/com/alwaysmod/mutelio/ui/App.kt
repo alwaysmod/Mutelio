@@ -1,5 +1,8 @@
 package com.alwaysmod.mutelio.ui
 
+import androidx.compose.ui.geometry.Rect
+import android.content.ContextWrapper
+import android.app.Activity
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Context
@@ -53,6 +56,9 @@ import kotlinx.coroutines.withContext
 
 private enum class Page { Main, Settings }
 private enum class Panel { None, Events, Upcoming }
+private class Leaving(val close: Boolean, val intoChip: Boolean)
+
+private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
 
 @Composable
 fun App() {
@@ -85,6 +91,11 @@ fun App() {
     var askAccess by remember { mutableStateOf(false) }
     var release by remember { mutableStateOf<Release?>(null) }
     var updateStatus by remember { mutableStateOf("") }
+    /** A timer just set: the face plays over the dial, then maybe the app gets out of the way. */
+    var shushing by remember { mutableStateOf<Leaving?>(null) }
+    var dial by remember { mutableStateOf(Rect.Zero) }
+    // Set by a cancel, so the home dial winds back up.
+    var sweepHome by remember { mutableStateOf(false) }
 
     laterStart?.let { if (it <= now) laterStart = null }
     val start = laterStart ?: now
@@ -149,10 +160,17 @@ fun App() {
         label = ""
     }
 
+    // Gets out of the way only when nothing is waiting on an answer; the chip needs notifications.
+    fun shush(startsNow: Boolean) {
+        val leave = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        shushing = Leaving(leave, intoChip = leave && startsNow)
+    }
+
     fun start() {
         val at = System.currentTimeMillis()
         val from = laterStart ?: at
         if (add(Session("timer:$at", from, end, mode, label))) {
+            shush(startsNow = from <= at)
             if (laterStart != null) {
                 Toast.makeText(context, "Set for ${TimeRules.format(from)} to ${TimeRules.format(end)}", Toast.LENGTH_SHORT).show()
             }
@@ -164,6 +182,7 @@ fun App() {
     fun quick(minutes: Int) {
         val session = QuickMute.session(System.currentTimeMillis(), minutes, mode)
         if (add(session)) {
+            shush(startsNow = true)
             planning = false
             reset()
         }
@@ -203,7 +222,8 @@ fun App() {
     BackHandler(page == Page.Settings) { page = Page.Main }
     BackHandler(page == Page.Main && planning && activeEnd != null) { planning = false }
 
-    val showActive = activeEnd != null && !planning
+    // The home screen stays up while the face plays over its dial.
+    val showActive = activeEnd != null && !planning && shushing == null
     AnimatedContent(
         targetState = Pair(page, showActive),
         transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
@@ -254,7 +274,7 @@ fun App() {
             active && activeEnd != null -> ActiveScreen(
                 Sessions.desiredMode(sessions, now) ?: mode, now, activeEnd,
                 onExtend = { Engine.extend(context, 15); revision++ },
-                onEnd = { Engine.endNow(context); revision++ },
+                onEnd = { sweepHome = true; Engine.endNow(context); revision++ },
                 onPlan = { planning = true },
                 onSettings = { page = Page.Settings },
             )
@@ -305,6 +325,9 @@ fun App() {
                     start = ::start,
                     reset = ::reset,
                 ),
+                sweepIn = sweepHome,
+                onSwept = { sweepHome = false },
+                onDialPlaced = { dial = it },
             )
         }
     }
@@ -313,6 +336,14 @@ fun App() {
         Panel.Events -> EventsSheet(events, now, mode, sessions.map { it.id }.toSet(), ::toggle) { panel = Panel.None }
         Panel.Upcoming -> UpcomingSheet(upcoming, { Engine.remove(context, it.id); revision++ }) { panel = Panel.None }
         Panel.None -> Unit
+    }
+
+    shushing?.let {
+        Shush(dial, it.intoChip) {
+            shushing = null
+            // The timer runs on alarms, so nothing needs the app to stay open.
+            if (it.close) context.activity()?.moveTaskToBack(true)
+        }
     }
 
     FirstRunSetup()

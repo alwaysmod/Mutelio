@@ -1,5 +1,12 @@
 package com.alwaysmod.mutelio.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.view.HapticFeedbackConstants
@@ -54,6 +61,9 @@ fun Dial(
     description: String,
     modifier: Modifier = Modifier,
     onTurn: ((minutes: Int) -> Unit)? = null,
+    /** How much of the ring is drawn, for the sweep in and out. Read while drawing only. */
+    reveal: () -> Float = { 1f },
+    breathing: Boolean = false,
     center: @Composable BoxScope.() -> Unit,
 ) {
     val silent = mode == Mode.SILENT
@@ -62,6 +72,15 @@ fun Dial(
     val view = LocalView.current
     val turn by rememberUpdatedState(onTurn)
     val endMinute by rememberUpdatedState(((startMinute + spanMinutes) % 60f))
+    val breath = if (breathing) {
+        rememberInfiniteTransition(label = "breath").animateFloat(
+            0.25f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow",
+        )
+    } else {
+        null
+    }
+    val glow = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND } }
+    fun degrees() = (spanMinutes.coerceIn(0f, 60f) * 6f * reveal()).coerceIn(0f, 360f)
 
     Box(
         modifier.widthIn(max = 296.dp).fillMaxWidth().aspectRatio(1f).semantics { contentDescription = description },
@@ -118,21 +137,30 @@ fun Dial(
                 Color(0xFF7E8BA0), 110 * u, c,
                 style = Stroke(1.5f * u, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(u, 6 * u))),
             )
-            val sweep = spanMinutes.coerceIn(0f, 60f) * 6f
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = breath?.value ?: 1f }) {
+            val u = size.width / 300f
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val sweep = degrees()
             if (sweep > 0f) {
-                val start = startMinute * 6f - 90f
-                drawIntoCanvas { canvas ->
-                    val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE
-                        strokeWidth = 14 * u
-                        strokeCap = Paint.Cap.ROUND
-                        color = to.copy(alpha = 0.7f).toArgb()
-                        maskFilter = BlurMaskFilter(12 * u, BlurMaskFilter.Blur.NORMAL)
-                    }
-                    canvas.nativeCanvas.drawArc(
-                        c.x - 124 * u, c.y - 124 * u, c.x + 124 * u, c.y + 124 * u, start, sweep, false, glow,
+                if (glow.strokeWidth != 14 * u) {
+                    glow.strokeWidth = 14 * u
+                    glow.maskFilter = BlurMaskFilter(12 * u, BlurMaskFilter.Blur.NORMAL)
+                }
+                glow.color = to.copy(alpha = 0.7f).toArgb()
+                drawIntoCanvas {
+                    it.nativeCanvas.drawArc(
+                        c.x - 124 * u, c.y - 124 * u, c.x + 124 * u, c.y + 124 * u, startMinute * 6f - 90f, sweep, false, glow,
                     )
                 }
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val u = size.width / 300f
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val sweep = degrees()
+            if (sweep > 0f) {
+                val start = startMinute * 6f - 90f
                 drawArc(
                     Brush.linearGradient(listOf(from, to), Offset(40 * u, 30 * u), Offset(260 * u, 270 * u)),
                     start, sweep, useCenter = false,
@@ -141,7 +169,8 @@ fun Dial(
                 )
             }
             if (onTurn != null) {
-                val knob = at(startMinute + spanMinutes, 124f)
+                val a = (startMinute + spanMinutes * reveal()) * PI.toFloat() / 30f
+                val knob = c + Offset(sin(a), -cos(a)) * (124 * u)
                 drawCircle(to, 14.5f * u, knob)
                 drawCircle(Color.White, 9.5f * u, knob)
             }

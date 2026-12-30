@@ -1,5 +1,19 @@
 package com.alwaysmod.mutelio.quick
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -45,15 +59,34 @@ class QuickMuteActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val minutes = intent.getIntExtra(MINUTES, 0)
         if (minutes in QuickMute.MINUTES) {
-            mute(minutes)
+            silence(minutes)
+            finish()
             return
         }
         setContent {
             MutelioTheme {
+                // Milliseconds into the entrance; running it backwards is the exit.
+                val time = remember { Animatable(0f) }
+                val scope = rememberCoroutineScope()
+                var closing by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { time.animateTo(ENTER, tween(ENTER.toInt(), easing = LinearEasing)) }
+                fun close() {
+                    if (closing) return
+                    closing = true
+                    scope.launch {
+                        time.animateTo(0f, tween(220, easing = LinearEasing))
+                        finish()
+                    }
+                }
+                fun eased(from: Float, length: Float) =
+                    LinearOutSlowInEasing.transform(((time.value - from) / length).coerceIn(0f, 1f))
                 // Tapping outside the sheet closes it.
-                Box(Modifier.fillMaxSize().clickable(null, null) { finish() }, contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxSize()
+                        .drawBehind { drawRect(Color.Black.copy(alpha = 0.55f * eased(0f, 250f))) }
+                        .clickable(null, null) { close() }, contentAlignment = Alignment.BottomCenter) {
                     Column(
                         Modifier.fillMaxWidth()
+                            .graphicsLayer { translationY = (1 - eased(0f, 320f)) * size.height }
                             .background(Sheet, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
                             .clickable(null, null) {}
                             .navigationBarsPadding()
@@ -63,7 +96,16 @@ class QuickMuteActivity : ComponentActivity() {
                         Text("Silence for", color = Ink, fontFamily = Jost, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         QuickMute.MINUTES.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                pair.forEach { QuickPill(it, Modifier.weight(1f), height = 64.dp) { mute(it) } }
+                                pair.forEach { minutes ->
+                                    val at = 120f + 70f * QuickMute.MINUTES.indexOf(minutes)
+                                    val rise = Modifier.weight(1f).graphicsLayer {
+                                        alpha = eased(at, 200f)
+                                        translationY = (1 - eased(at, 200f)) * 24.dp.toPx()
+                                    }
+                                    QuickPill(minutes, rise, height = 64.dp) {
+                                        if (!closing && silence(minutes)) close()
+                                    }
+                                }
                             }
                         }
                     }
@@ -72,20 +114,24 @@ class QuickMuteActivity : ComponentActivity() {
         }
     }
 
-    private fun mute(minutes: Int) {
+    /** True once silenced; false after sending the user to allow access. */
+    private fun silence(minutes: Int): Boolean {
         if (RingerController(this).hasAccess()) {
             val session = QuickMute.session(System.currentTimeMillis(), minutes, Mode.SILENT)
             Engine.add(this, session)
             Toast.makeText(this, "Silent until ${TimeRules.format(session.end)}", Toast.LENGTH_SHORT).show()
+            return true
         } else {
             // The app explains Do Not Disturb access and takes them to it.
             Toast.makeText(this, "Allow Do Not Disturb access first", Toast.LENGTH_LONG).show()
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+            return false
         }
-        finish()
     }
 
     companion object {
         const val MINUTES = "minutes"
+        private const val ENTER = 530f
     }
 }

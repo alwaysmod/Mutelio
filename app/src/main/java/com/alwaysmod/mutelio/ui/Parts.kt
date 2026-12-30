@@ -1,5 +1,18 @@
 package com.alwaysmod.mutelio.ui
 
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import android.view.HapticFeedbackConstants
 import com.alwaysmod.mutelio.ui.theme.Cyan
 import com.alwaysmod.mutelio.core.QuickMute
 import androidx.compose.foundation.border
@@ -64,6 +77,8 @@ fun Screen(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+private const val PRESSED = 0.93f
+
 /** A raised charcoal card. */
 @Composable
 fun Card(
@@ -74,9 +89,30 @@ fun Card(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(corner)
+    val touches = remember { MutableInteractionSource() }
+    val scale = remember { Animatable(1f) }
+    val view = LocalView.current
+    LaunchedEffect(touches) {
+        touches.interactions.collectLatest {
+            when (it) {
+                is PressInteraction.Press -> scale.animateTo(PRESSED, tween(90))
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    // A quick tap releases before the squeeze has shown.
+                    if (scale.value > 0.96f) scale.animateTo(PRESSED, tween(60))
+                    scale.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
+                }
+            }
+        }
+    }
     Column(
-        modifier.shadow(10.dp, shape).clip(shape).background(brush)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+        modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .shadow(10.dp, shape).clip(shape).background(brush)
+            .then(
+                if (onClick == null) Modifier else Modifier.clickable(touches, LocalIndication.current, role = Role.Button) {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onClick()
+                }
+            ),
         verticalArrangement = Arrangement.Center,
         content = content,
     )
