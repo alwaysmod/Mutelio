@@ -67,10 +67,10 @@ fun ActiveScreen(
                 description = "${TimeRules.duration(left)} left",
             ) {
                 // Equal space above and below keeps the countdown in the middle of the ring.
-                val side = with(LocalDensity.current) { 50.sp.toDp() }
+                val side = with(LocalDensity.current) { 58.sp.toDp() }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(side))
-                    Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 53.sp, fontWeight = FontWeight.SemiBold)
+                    Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 60.sp, fontWeight = FontWeight.SemiBold)
                     Box(Modifier.height(side), contentAlignment = Alignment.TopCenter) {
                         Text("left", color = Muted, fontFamily = Jost, fontSize = 16.sp)
                     }

@@ -16,9 +16,16 @@ class TimeRulesTest {
         assertEquals(at(0, 0, day = 11), TimeRules.firstEnd(at(23, 58)))
     }
 
-    @Test fun `default end is at least thirty minutes on a five minute mark`() {
-        assertEquals(at(10, 40), TimeRules.defaultEnd(at(10, 7)))
+    @Test fun `the track starts on the last five minute mark`() {
+        assertEquals(at(11, 0), TimeRules.floor(at(11, 1)))
+        assertEquals(at(11, 0), TimeRules.floor(at(11, 4, 59)))
+        assertEquals(at(11, 5), TimeRules.floor(at(11, 5)))
+    }
+
+    @Test fun `default end is thirty minutes from the last five minute mark`() {
+        assertEquals(at(10, 35), TimeRules.defaultEnd(at(10, 7)))
         assertEquals(at(10, 40), TimeRules.defaultEnd(at(10, 10)))
+        assertEquals(at(11, 30), TimeRules.defaultEnd(at(11, 4, 59)))
     }
 
     @Test fun `stepping is clamped between the first mark and eight hours`() {

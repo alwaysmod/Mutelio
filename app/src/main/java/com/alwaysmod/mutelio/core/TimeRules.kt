@@ -14,14 +14,15 @@ object TimeRules {
     /** The longest the phone stays quiet on one timer. */
     const val MAX_LENGTH = 8 * 60 * MINUTE
 
-    private fun floor(t: Long) = Math.floorDiv(t, STEP) * STEP
+    /** The last five-minute mark at or before [t]: where the dial's track starts. */
+    fun floor(t: Long) = Math.floorDiv(t, STEP) * STEP
     private fun ceil(t: Long) = floor(t + STEP - 1)
 
     fun firstEnd(start: Long) = floor(start) + STEP
 
     fun latestEnd(start: Long) = floor(start + MAX_LENGTH)
 
-    fun defaultEnd(start: Long) = ceil(start + 30 * MINUTE)
+    fun defaultEnd(start: Long) = floor(start) + 30 * MINUTE
 
     fun clamp(end: Long, start: Long) = end.coerceIn(firstEnd(start), latestEnd(start))
 

@@ -12,7 +12,8 @@ android {
     namespace = "com.alwaysmod.mutelio"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = "com.alwaysmod.mutelio"
+        // -PappId builds a local test copy under another ID; releases keep the real one.
+        applicationId = (project.findProperty("appId") as String?) ?: "com.alwaysmod.mutelio"
         minSdk = 31
         targetSdk = 36
         versionName = appVersion

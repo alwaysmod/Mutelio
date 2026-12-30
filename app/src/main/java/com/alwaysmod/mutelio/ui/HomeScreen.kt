@@ -132,7 +132,7 @@ private fun RollingTime(time: Long) {
                     targetState = digit,
                     transitionSpec = { slideInVertically { it * up / 2 } + fadeIn() togetherWith slideOutVertically { -it * up / 2 } + fadeOut() },
                     label = "digit",
-                ) { Text(it.toString(), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 50.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(it.toString(), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 58.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -142,8 +142,10 @@ private fun RollingTime(time: Long) {
 fun HomeScreen(state: HomeState, actions: HomeActions) {
     val view = LocalView.current
     val start = state.laterStart ?: state.now
+    // The track and the length shown count from the last five-minute mark.
+    val from = TimeRules.floor(start)
     val span by animateFloatAsState(
-        (state.end - start) / TimeRules.MINUTE.toFloat(),
+        (state.end - from) / TimeRules.MINUTE.toFloat(),
         spring(stiffness = Spring.StiffnessMediumLow), label = "span",
     )
     fun step(minutes: Int) {
@@ -168,21 +170,21 @@ fun HomeScreen(state: HomeState, actions: HomeActions) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Dial(
                 state.mode,
-                startMinute = (start % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(),
+                startMinute = (from % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(),
                 spanMinutes = span,
                 description = "Ends at ${TimeRules.format(state.end)}",
                 onTurn = actions.step,
             ) {
                 // Equal space above and below keeps the time itself in the middle of the ring.
-                val side = with(LocalDensity.current) { 50.sp.toDp() }
+                val side = with(LocalDensity.current) { 58.sp.toDp() }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.height(side), contentAlignment = Alignment.BottomCenter) {
                         Text("Until", color = Muted, fontFamily = Jost, fontSize = 15.sp)
                     }
                     RollingTime(state.end)
-                    Column(Modifier.height(side), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.height(side).offset(y = (-10).dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Jost, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text(TimeRules.duration(state.end - start), color = Muted, fontFamily = Jost, fontSize = 15.sp)
+                        Text(TimeRules.duration(state.end - from), color = Muted, fontFamily = Jost, fontSize = 19.sp)
                     }
                 }
             }
