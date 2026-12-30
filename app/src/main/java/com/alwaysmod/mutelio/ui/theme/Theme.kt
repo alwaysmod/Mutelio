@@ -1,5 +1,6 @@
 package com.alwaysmod.mutelio.ui.theme
 
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -28,6 +29,9 @@ private fun jost(weight: Int) =
     Font(R.font.jost, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
 
 val Jost = FontFamily(jost(400), jost(500), jost(600))
+
+/** Every digit the same width, so a running time does not shift sideways. */
+val FixedDigits = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
 fun MutelioTheme(content: @Composable () -> Unit) {

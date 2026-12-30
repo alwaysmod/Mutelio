@@ -1,5 +1,7 @@
 package com.alwaysmod.mutelio.ui
 
+import com.alwaysmod.mutelio.ui.theme.FixedDigits
+import androidx.compose.ui.platform.LocalDensity
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
@@ -107,19 +109,16 @@ private fun ModeTabs(mode: Mode, onMode: (Mode) -> Unit) {
 /** The big time; digits roll up or down as it changes. */
 @Composable
 private fun RollingTime(time: Long) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        AnimatedContent(
-            targetState = time,
-            transitionSpec = {
-                val up = if (targetState > initialState) 1 else -1
-                slideInVertically { it * up / 2 } togetherWith slideOutVertically { -it * up / 2 }
-            },
-            contentKey = { TimeRules.clock(it) },
-            label = "time",
-        ) { Text(TimeRules.clock(it), color = Ink, fontFamily = Jost, fontSize = 56.sp, fontWeight = FontWeight.SemiBold) }
-        Spacer(Modifier.width(6.dp))
-        Text(TimeRules.amPm(time), Modifier.padding(bottom = 12.dp), color = Ink, fontFamily = Jost, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-    }
+    AnimatedContent(
+        targetState = time,
+        transitionSpec = {
+            val up = if (targetState > initialState) 1 else -1
+            slideInVertically { it * up / 2 } togetherWith slideOutVertically { -it * up / 2 }
+        },
+        contentAlignment = Alignment.Center,
+        contentKey = { TimeRules.clock(it) },
+        label = "time",
+    ) { Text(TimeRules.clock(it), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 56.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable
@@ -157,10 +156,17 @@ fun HomeScreen(state: HomeState, actions: HomeActions) {
                 description = "Ends at ${TimeRules.format(state.end)}",
                 onTurn = actions.step,
             ) {
+                // Equal space above and below keeps the time itself in the middle of the ring.
+                val side = with(LocalDensity.current) { 56.sp.toDp() }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Until", color = Muted, fontFamily = Jost, fontSize = 16.sp)
+                    Box(Modifier.height(side), contentAlignment = Alignment.BottomCenter) {
+                        Text("Until", color = Muted, fontFamily = Jost, fontSize = 16.sp)
+                    }
                     RollingTime(state.end)
-                    Text(TimeRules.duration(state.end - start), color = Muted, fontFamily = Jost, fontSize = 17.sp)
+                    Column(Modifier.height(side), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Jost, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text(TimeRules.duration(state.end - start), color = Muted, fontFamily = Jost, fontSize = 17.sp)
+                    }
                 }
             }
         }

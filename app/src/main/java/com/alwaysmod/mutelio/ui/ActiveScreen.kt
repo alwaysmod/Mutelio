@@ -1,5 +1,9 @@
 package com.alwaysmod.mutelio.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import com.alwaysmod.mutelio.ui.theme.FixedDigits
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
@@ -62,9 +66,14 @@ fun ActiveScreen(
                 spanMinutes = minutesLeft,
                 description = "${TimeRules.duration(left)} left",
             ) {
+                // Equal space above and below keeps the countdown in the middle of the ring.
+                val side = with(LocalDensity.current) { 56.sp.toDp() }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(countdown(left), color = Ink, fontFamily = Jost, fontSize = 60.sp, fontWeight = FontWeight.SemiBold)
-                    Text("left", color = Muted, fontFamily = Jost, fontSize = 18.sp)
+                    Spacer(Modifier.height(side))
+                    Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 60.sp, fontWeight = FontWeight.SemiBold)
+                    Box(Modifier.height(side), contentAlignment = Alignment.TopCenter) {
+                        Text("left", color = Muted, fontFamily = Jost, fontSize = 18.sp)
+                    }
                 }
             }
         }
