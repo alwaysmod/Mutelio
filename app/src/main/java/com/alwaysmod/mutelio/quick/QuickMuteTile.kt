@@ -16,7 +16,7 @@ class QuickMuteTile : TileService() {
         val tile = qsTile ?: return
         val end = Sessions.blockEnd(SessionStore(this).sessions, System.currentTimeMillis())
         tile.state = if (end == null) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-        tile.subtitle = end?.let { "Until ${TimeRules.format(it)}" }
+        tile.subtitle = end?.let { if (it == TimeRules.FOREVER) "Until turned off" else "Until ${TimeRules.format(it)}" }
         tile.updateTile()
     }
 

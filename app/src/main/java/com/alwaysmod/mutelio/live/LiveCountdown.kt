@@ -52,24 +52,17 @@ object LiveCountdown {
         )
 
         val silent = Sessions.desiredMode(all, now) == Mode.SILENT
-        val title = "${if (silent) "Silent" else "Vibrate"} until ${TimeRules.format(end)}"
-        val text = "${TimeRules.left(end - now)} left"
-        val progress = TimeRules.progress(since, end, now)
+        val endless = end == TimeRules.FOREVER
+        val verb = if (silent) "Silent" else "Vibrate"
+        val title = "$verb until ${if (endless) "you turn it off" else TimeRules.format(end)}"
+        val text = if (endless) "Since ${TimeRules.format(since)}" else "${TimeRules.left(end - now)} left"
+        val face = Icon.createWithResource(context, R.drawable.ic_status)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_status)
             .setContentTitle(title)
             .setContentText(text)
             .setColor(BLUE)
-            .setStyle(
-                NotificationCompat.ProgressStyle()
-                    .addProgressSegment(NotificationCompat.ProgressStyle.Segment(1000).setColor(BLUE))
-                    .setProgress(progress)
-            )
-            .setWhen(end)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
@@ -80,17 +73,38 @@ object LiveCountdown {
             .setContentIntent(
                 PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             )
-            .addAction(0, "Add 15 min", action(context, AlarmReceiver.EXTEND, 2))
-            .addAction(0, "Cancel timer", action(context, AlarmReceiver.END_NOW, 3))
-            .addExtras(samsungExtras(title, text, progress, end, Icon.createWithResource(context, R.drawable.ic_status)))
-            .build()
+
+        // With no end there is nothing to count down, fill or extend.
+        if (endless) {
+            builder.setShowWhen(false)
+                .setShortCriticalText("\u221e")
+                .addAction(0, "Turn off", action(context, AlarmReceiver.END_NOW, 3))
+                .addExtras(samsungExtras(title, text))
+        } else {
+            val progress = TimeRules.progress(since, end, now)
+            builder.setStyle(
+                NotificationCompat.ProgressStyle()
+                    .addProgressSegment(NotificationCompat.ProgressStyle.Segment(1000).setColor(BLUE))
+                    .setProgress(progress)
+            )
+                .setWhen(end)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .addAction(0, "Add 15 min", action(context, AlarmReceiver.EXTEND, 2))
+                .addAction(0, "Indefinite", action(context, AlarmReceiver.INDEFINITE, 5))
+                .addAction(0, "Cancel", action(context, AlarmReceiver.END_NOW, 3))
+                .addExtras(samsungExtras(title, text))
+                .addExtras(samsungProgress(progress, end, face))
+        }
+        val notification = builder.build()
         markOngoingActivity(notification)
 
         try {
             manager.notify(ID, notification)
         } catch (_: SecurityException) {
         }
-        tick(context, TimeRules.nextTick(end, now).takeIf { it < end })
+        tick(context, if (endless) null else TimeRules.nextTick(end, now).takeIf { it < end })
     }
 
     /** RTC, not RTC_WAKEUP: with the screen off it waits until the phone is awake anyway. */
@@ -110,9 +124,19 @@ object LiveCountdown {
         PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun samsungExtras(title: String, text: String, progress: Int, end: Long, face: Icon) = Bundle().apply {
+    private fun samsungExtras(title: String, text: String) = Bundle().apply {
         putInt("android.ongoingActivityNoti.style", 1)
         putInt("android.ongoingActivityNoti.chipBgColor", BLUE)
+        // Without this One UI leaves the buttons off its card (its own Do Not Disturb sets it).
+        putInt("android.ongoingActivityNoti.actionType", 1)
+        putCharSequence("android.ongoingActivityNoti.primaryInfo", title)
+        putCharSequence("android.ongoingActivityNoti.secondaryInfo", text)
+        putCharSequence("android.ongoingActivityNoti.nowbarPrimaryInfo", title)
+        putCharSequence("android.ongoingActivityNoti.nowbarSecondaryInfo", text)
+    }
+
+    /** The bar and the ticking time, for a timer that ends. */
+    private fun samsungProgress(progress: Int, end: Long, face: Icon) = Bundle().apply {
         putInt("android.ongoingActivityNoti.progress", progress)
         putInt("android.ongoingActivityNoti.progressMax", 1000)
         putInt("android.ongoingActivityNoti.progressSegments.progressColor", BLUE)
@@ -123,12 +147,6 @@ object LiveCountdown {
         }))
         // The marker that rides along the bar; One UI shows an arrow otherwise.
         putParcelable("android.ongoingActivityNoti.progressSegments.icon", face)
-        // Without this One UI leaves the buttons off its card (its own Do Not Disturb sets it).
-        putInt("android.ongoingActivityNoti.actionType", 1)
-        putCharSequence("android.ongoingActivityNoti.primaryInfo", title)
-        putCharSequence("android.ongoingActivityNoti.secondaryInfo", text)
-        putCharSequence("android.ongoingActivityNoti.nowbarPrimaryInfo", title)
-        putCharSequence("android.ongoingActivityNoti.nowbarSecondaryInfo", text)
         putLong("android.ongoingActivityChronometerBase", end)
         putBoolean("android.ongoingActivityChronometerCountdown", true)
         putBoolean("android.ongoingActivityChronometerStart", true)

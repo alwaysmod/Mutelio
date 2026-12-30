@@ -22,7 +22,7 @@ object Sessions {
     }
 
     fun nextBoundary(all: List<Session>, now: Long): Long? =
-        all.flatMap { listOf(it.start, it.end) }.filter { it > now }.minOrNull()
+        all.flatMap { listOf(it.start, it.end) }.filter { it > now && it != TimeRules.FOREVER }.minOrNull()
 
     /** When the ringer finally comes back, following overlapping and back-to-back timers. */
     fun blockEnd(all: List<Session>, now: Long): Long? {
@@ -32,10 +32,26 @@ object Sessions {
         }
     }
 
-    fun capped(session: Session) = session.copy(end = minOf(session.end, session.start + TimeRules.MAX_LENGTH))
+    /** At most eight hours, unless it was asked to run until turned off. */
+    fun capped(session: Session) =
+        if (session.end == TimeRules.FOREVER) session
+        else session.copy(end = minOf(session.end, session.start + TimeRules.MAX_LENGTH))
+
+    /** Takes the end off the running timer that lasts longest in the mode the phone is in. */
+    fun makeEndless(all: List<Session>, now: Long): List<Session> {
+        val mode = desiredMode(all, now)
+        val last = active(all, now).filter { it.mode == mode }.maxByOrNull { it.end } ?: return all
+        return all.map { if (it.id == last.id) it.copy(end = TimeRules.FOREVER) else it }
+    }
+
+    /** Gives the running timers that have no end one; from here they are ordinary timers. */
+    fun endAt(all: List<Session>, now: Long, end: Long) = all.map {
+        if (it.activeAt(now) && it.end == TimeRules.FOREVER) capped(it.copy(start = now, end = end)) else it
+    }
 
     fun extend(all: List<Session>, now: Long, minutes: Int): List<Session> {
         val last = active(all, now).maxByOrNull { it.end } ?: return all
+        if (last.end == TimeRules.FOREVER) return all
         val longer = capped(last.copy(end = last.end + minutes * TimeRules.MINUTE))
         return all.map { if (it.id == last.id) longer else it }
     }

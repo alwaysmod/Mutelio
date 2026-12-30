@@ -14,6 +14,7 @@ class AlarmReceiver : BroadcastReceiver() {
             TICK -> LiveCountdown.update(context, SessionStore(context).sessions, System.currentTimeMillis())
             EXTEND -> Engine.extend(context, 15)
             END_NOW -> Engine.endNow(context)
+            INDEFINITE -> Engine.makeEndless(context)
         }
     }
 
@@ -22,5 +23,6 @@ class AlarmReceiver : BroadcastReceiver() {
         const val TICK = "com.alwaysmod.mutelio.TICK"
         const val EXTEND = "com.alwaysmod.mutelio.EXTEND"
         const val END_NOW = "com.alwaysmod.mutelio.END_NOW"
+        const val INDEFINITE = "com.alwaysmod.mutelio.INDEFINITE"
     }
 }

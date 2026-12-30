@@ -15,7 +15,6 @@ import androidx.compose.animation.core.Animatable
 import android.view.HapticFeedbackConstants
 import com.alwaysmod.mutelio.ui.theme.Cyan
 import com.alwaysmod.mutelio.core.QuickMute
-import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -130,6 +132,7 @@ fun Pill(
     height: Dp = 48.dp,
     brush: Brush? = null,
     fill: Boolean = true,
+    textSize: TextUnit? = null,
     onClick: () -> Unit,
 ) {
     Card(
@@ -144,16 +147,24 @@ fun Pill(
             color = if (primary) OnCyan else Ink,
             fontFamily = Figtree,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = if (height >= 60.dp) 20.sp else 17.sp,
+            fontSize = textSize ?: if (height >= 60.dp) 20.sp else 17.sp,
             textAlign = TextAlign.Center,
         )
     }
 }
 
-/** A one-tap length, outlined to set it apart from buttons that only adjust. */
+/** A one-tap length, or no end at all. */
 @Composable
 fun QuickPill(minutes: Int, modifier: Modifier = Modifier, height: Dp = 48.dp, onClick: () -> Unit) {
-    Pill(QuickMute.short(minutes), modifier.border(1.5.dp, Cyan, RoundedCornerShape(height / 2)), height = height, onClick = onClick)
+    val endless = minutes == QuickMute.ENDLESS
+    Pill(
+        QuickMute.short(minutes),
+        if (endless) modifier.semantics { contentDescription = "Until turned off" } else modifier,
+        primary = true,
+        height = height,
+        textSize = if (endless) 26.sp else null,
+        onClick = onClick,
+    )
 }
 
 /** A list row with a title, a line of detail and one button. */

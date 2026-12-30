@@ -119,7 +119,8 @@ class QuickMuteActivity : ComponentActivity() {
         if (RingerController(this).hasAccess()) {
             val session = QuickMute.session(System.currentTimeMillis(), minutes, Mode.SILENT)
             Engine.add(this, session)
-            Toast.makeText(this, "Silent until ${TimeRules.format(session.end)}", Toast.LENGTH_SHORT).show()
+            val until = if (session.end == TimeRules.FOREVER) "you turn it off" else TimeRules.format(session.end)
+            Toast.makeText(this, "Silent until $until", Toast.LENGTH_SHORT).show()
             return true
         } else {
             // The app explains Do Not Disturb access and takes them to it.
@@ -132,6 +133,6 @@ class QuickMuteActivity : ComponentActivity() {
 
     companion object {
         const val MINUTES = "minutes"
-        private const val ENTER = 530f
+        private const val ENTER = 600f
     }
 }

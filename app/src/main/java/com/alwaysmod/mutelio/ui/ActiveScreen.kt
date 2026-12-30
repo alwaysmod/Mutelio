@@ -39,16 +39,22 @@ private fun countdown(millis: Long): String {
     return if (hours > 0) "$hours:$rest" else rest
 }
 
-/** The time left, in the middle of the dial. */
+/** The time left, in the middle of the dial; a timer with no end shows when it began instead. */
 @Composable
-fun CountdownCentre(left: Long, modifier: Modifier = Modifier) {
+fun CountdownCentre(left: Long, modifier: Modifier = Modifier, since: Long? = null) {
     // Equal space above and below keeps the countdown in the middle of the ring.
     val side = with(LocalDensity.current) { 58.sp.toDp() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        val endless = left == TimeRules.FOREVER
         Spacer(Modifier.height(side))
-        Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Barlow, fontSize = 65.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (endless) "\u221e" else countdown(left),
+            color = Ink, style = FixedDigits, fontFamily = Barlow,
+            fontSize = if (endless) 112.sp else 65.sp, fontWeight = FontWeight.SemiBold,
+        )
         Box(Modifier.height(side), contentAlignment = Alignment.TopCenter) {
-            Text("left", color = Muted, fontFamily = Figtree, fontSize = 16.sp)
+            val under = if (!endless) "left" else since?.let { "since ${TimeRules.format(it)}" }.orEmpty()
+            Text(under, color = Muted, fontFamily = Figtree, fontSize = 16.sp)
         }
     }
 }
@@ -65,10 +71,15 @@ fun ActiveScreen(
     updateVersion: String? = null,
     onInstallUpdate: () -> Unit = {},
     dialModifier: Modifier = Modifier,
+    /** When a timer with no end began. */
+    since: Long? = null,
+    onSetEnd: () -> Unit = {},
 ) {
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(700, easing = EaseOutBack)) }
-    val left = (end - now).coerceAtLeast(0)
+    val endless = end == TimeRules.FOREVER
+    val left = if (endless) TimeRules.FOREVER else (end - now).coerceAtLeast(0)
+    val verb = if (mode == Mode.SILENT) "Silent" else "Vibrate"
 
     Screen {
         Header("Mutelio") { IconButton(onSettings) { Icon(painterResource(R.drawable.ic_settings), "Settings", tint = Ink) } }
@@ -76,8 +87,8 @@ fun ActiveScreen(
         // As tall as the set-timer screen's Silent / Vibrate tabs, so the two dials sit in the same place.
         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
             Text(
-                "${if (mode == Mode.SILENT) "Silent" else "Vibrate"} until ${TimeRules.format(end)}",
-                color = Ink, fontFamily = Figtree, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+                "$verb until ${if (endless) "you end it" else TimeRules.format(end)}",
+                color = Ink, fontFamily = Figtree, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             )
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -86,19 +97,22 @@ fun ActiveScreen(
                 mode,
                 startMinute = (now % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(),
                 spanMinutes = minutesLeft,
-                description = "${TimeRules.duration(left)} left",
+                description = if (endless) "No end time" else "${TimeRules.duration(left)} left",
                 modifier = dialModifier,
                 reveal = { reveal.value },
                 breathing = true,
             ) {
-                CountdownCentre(left, Modifier.graphicsLayer { alpha = reveal.value.coerceIn(0f, 1f) })
+                CountdownCentre(left, Modifier.graphicsLayer { alpha = reveal.value.coerceIn(0f, 1f) }, since)
             }
         }
         Text(
             if (mode == Mode.SILENT) "Then back to how it was. Alarms still sound." else "Then back to how it was.",
             Modifier.fillMaxWidth(), color = Muted, fontFamily = Figtree, fontSize = 17.sp, textAlign = TextAlign.Center,
         )
-        Pill("Add 15 min", Modifier.fillMaxWidth(), height = androidx.compose.ui.unit.Dp(60f), onClick = onExtend)
+        Pill(
+            if (endless) "Set an end time" else "Add 15 min",
+            Modifier.fillMaxWidth(), height = 60.dp, onClick = if (endless) onSetEnd else onExtend,
+        )
         Pill("End now", Modifier.fillMaxWidth(), primary = true, height = androidx.compose.ui.unit.Dp(60f), onClick = onEnd)
         Pill("Plan another time", Modifier.fillMaxWidth(), onClick = onPlan)
     }

@@ -49,4 +49,44 @@ class SessionsTest {
         val out = Sessions.extend(listOf(s("a", 0, 8 * h)), 2 * h, 15)
         assertEquals(8 * h, out.single().end)
     }
+
+    private val never = TimeRules.FOREVER
+
+    @Test fun `a timer with no end is not capped`() {
+        assertEquals(never, Sessions.capped(s("a", 1000, never)).end)
+    }
+
+    @Test fun `a timer with no end is silent until ended and needs no alarm for its end`() {
+        val all = listOf(s("a", 0, never), s("b", 50, 80, Mode.VIBRATE))
+        assertEquals(Mode.SILENT, Sessions.desiredMode(all, 1000))
+        assertEquals(never, Sessions.blockEnd(all, 10))
+        assertEquals(50L, Sessions.nextBoundary(all, 10))
+        assertEquals(null, Sessions.nextBoundary(all, 100))
+        assertEquals(emptyList<Session>(), Sessions.endNow(listOf(s("a", 0, never)), 10))
+    }
+
+    @Test fun `extending leaves a timer with no end alone`() {
+        val all = listOf(s("a", 0, never))
+        assertEquals(all, Sessions.extend(all, 10, 15))
+    }
+
+    @Test fun `setting an end turns it into a normal timer from now`() {
+        val h = 60 * TimeRules.MINUTE
+        val all = listOf(s("a", 0, never), s("c", 40 * h, 41 * h))
+        val out = Sessions.endAt(all, 20 * h, 21 * h)
+        assertEquals(listOf(s("a", 20 * h, 21 * h), s("c", 40 * h, 41 * h)), out)
+        // Extending works again and counts its eight hours from when the end was set.
+        assertEquals(21 * h + 15 * TimeRules.MINUTE, Sessions.extend(out, 20 * h, 15).first().end)
+    }
+
+    @Test fun `a set end is at most eight hours away`() {
+        val h = 60 * TimeRules.MINUTE
+        assertEquals(28 * h, Sessions.endAt(listOf(s("a", 0, never)), 20 * h, 31 * h).single().end)
+    }
+
+    @Test fun `going indefinite removes the end of the running timer that sets the mode`() {
+        val all = listOf(s("a", 0, 100), s("b", 0, 200, Mode.VIBRATE), s("c", 500, 600))
+        assertEquals(listOf(never, 200L, 600L), Sessions.makeEndless(all, 10).map { it.end })
+        assertEquals(all, Sessions.makeEndless(all, 300))
+    }
 }

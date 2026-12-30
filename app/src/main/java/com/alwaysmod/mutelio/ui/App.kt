@@ -227,6 +227,22 @@ fun App() {
         dialog.show()
     }
 
+    fun pickEnd() {
+        val suggested = java.time.LocalTime.now().plusMinutes(30)
+        TimePickerDialog(context, { _, hour, minuteOfHour ->
+            val from = System.currentTimeMillis()
+            val at = TimeRules.laterStart(hour, minuteOfHour, from)
+            if (at == null || at - from > TimeRules.MAX_LENGTH) {
+                Toast.makeText(context, "Choose a time within the next 8 hours", Toast.LENGTH_LONG).show()
+            } else {
+                store.sessions = Sessions.endAt(store.sessions, from, at)
+                Engine.sync(context)
+                now = System.currentTimeMillis()
+                revision++
+            }
+        }, suggested.hour, suggested.minute, false).show()
+    }
+
     val activeEnd = Sessions.blockEnd(sessions, now)
     val upcoming = Sessions.upcoming(sessions, now)
     val event = events.firstOrNull()
@@ -301,7 +317,8 @@ fun App() {
                     shownMode, now, shownEnd,
                     onExtend = { Engine.extend(context, 15); revision++ },
                     onEnd = {
-                        endedFrom = Arc((now % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(), (shownEnd - now) / TimeRules.MINUTE.toFloat(), shownEnd - now)
+                        val left = if (shownEnd == TimeRules.FOREVER) TimeRules.FOREVER else shownEnd - now
+                        endedFrom = Arc((now % (60 * TimeRules.MINUTE)) / TimeRules.MINUTE.toFloat(), left / TimeRules.MINUTE.toFloat(), left)
                         Engine.endNow(context)
                         revision++
                     },
@@ -310,6 +327,8 @@ fun App() {
                     updateVersion = release?.version,
                     onInstallUpdate = { release?.let(::install) },
                     dialModifier = sharedDial,
+                    since = Sessions.active(sessions, now).filter { it.end == TimeRules.FOREVER }.minOfOrNull { it.start },
+                    onSetEnd = ::pickEnd,
                 )
                 else -> HomeScreen(
                     HomeState(

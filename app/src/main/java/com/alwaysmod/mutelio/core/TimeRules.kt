@@ -14,6 +14,9 @@ object TimeRules {
     /** The longest the phone stays quiet on one timer. */
     const val MAX_LENGTH = 8 * 60 * MINUTE
 
+    /** The end of a timer that runs until it is turned off. */
+    const val FOREVER = Long.MAX_VALUE
+
     /** The last five-minute mark at or before [t]: where the dial's track starts. */
     fun floor(t: Long) = Math.floorDiv(t, STEP) * STEP
     private fun ceil(t: Long) = floor(t + STEP - 1)
