@@ -17,7 +17,7 @@ android {
         targetSdk = 36
         versionName = appVersion
         versionCode = major * 10000 + minor * 100 + patch
-        buildConfigField("String", "UPDATE_REPO", "\"alwaysmod/Mutelio\"")
+        buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/alwaysmod/Mutelio/releases/latest\"")
     }
     signingConfigs {
         if (keystorePath != null) create("release") {
@@ -28,6 +28,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Lets the update flow be tested against a local server: -PupdateUrl=http://host:port/latest.json
+            (project.findProperty("updateUrl") as String?)?.let { buildConfigField("String", "UPDATE_URL", "\"$it\"") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

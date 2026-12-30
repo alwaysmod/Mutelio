@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds only: allows the local test release server. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

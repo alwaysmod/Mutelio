@@ -1,0 +1,327 @@
+package com.alwaysmod.mutelio.ui
+
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.alwaysmod.mutelio.alarm.Engine
+import com.alwaysmod.mutelio.calendar.CalendarEvent
+import com.alwaysmod.mutelio.calendar.CalendarRepo
+import com.alwaysmod.mutelio.core.Mode
+import com.alwaysmod.mutelio.core.Session
+import com.alwaysmod.mutelio.core.Sessions
+import com.alwaysmod.mutelio.core.TimeRules
+import com.alwaysmod.mutelio.data.SessionStore
+import com.alwaysmod.mutelio.ringer.RingerController
+import com.alwaysmod.mutelio.update.Release
+import com.alwaysmod.mutelio.update.UpdateNotices
+import com.alwaysmod.mutelio.update.Updater
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class Page { Main, Settings }
+private enum class Panel { None, Events, Upcoming }
+
+private fun Context.open(vararg intents: Intent) {
+    for (intent in intents) {
+        if (runCatching { startActivity(intent) }.isSuccess) return
+    }
+    Toast.makeText(this, "Open your phone's Settings to change this", Toast.LENGTH_LONG).show()
+}
+
+private fun Context.appSettings(action: String) = Intent(action, Uri.fromParts("package", packageName, null))
+
+@Composable
+fun App() {
+    val context = LocalContext.current
+    val store = remember { SessionStore(context) }
+    val ringer = remember { RingerController(context) }
+    val scope = rememberCoroutineScope()
+
+    // Ticks once a second, only while the app is on screen.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var revision by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(1000 - now % 1000)
+            }
+        }
+    }
+
+    val sessions = remember(now, revision) { store.sessions.filter { it.end > now } }
+    var mode by remember { mutableStateOf(store.mode) }
+    var laterStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickedEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+    var label by rememberSaveable { mutableStateOf("") }
+    var page by rememberSaveable { mutableStateOf(Page.Main) }
+    var planning by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf(Panel.None) }
+    var askAccess by remember { mutableStateOf(false) }
+    var release by remember { mutableStateOf<Release?>(null) }
+    var updateStatus by remember { mutableStateOf("") }
+
+    laterStart?.let { if (it <= now) laterStart = null }
+    val start = laterStart ?: now
+    val end = TimeRules.clamp(pickedEnd?.takeIf { it > start } ?: TimeRules.defaultEnd(start), start)
+
+    val minute = now / TimeRules.MINUTE
+    val events = remember(minute, revision) { CalendarRepo.upcoming(context, now) }
+
+    fun checkForUpdate(announce: Boolean) {
+        scope.launch {
+            if (announce) updateStatus = "Checking\u2026"
+            val result = withContext(Dispatchers.IO) { runCatching { Updater.check() } }
+            result.onSuccess {
+                release = it
+                store.lastUpdateCheck = System.currentTimeMillis()
+                updateStatus = if (it == null) "You have the latest version." else "Version ${it.version} is ready."
+                if (it == null) UpdateNotices.clear(context)
+            }.onFailure { updateStatus = if (announce) "Could not reach GitHub." else "" }
+        }
+    }
+    LaunchedEffect(Unit) { checkForUpdate(false) }
+
+    fun install(found: Release) {
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(context, "Allow Mutelio to install updates, then tap Install again", Toast.LENGTH_LONG).show()
+            context.open(context.appSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
+            return
+        }
+        scope.launch {
+            Toast.makeText(context, "Downloading ${found.version}\u2026", Toast.LENGTH_SHORT).show()
+            withContext(Dispatchers.IO) { runCatching { Updater.install(context.applicationContext, found) } }
+                .onFailure { Toast.makeText(context, "Update failed: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    val notificationPermission = rememberLauncherForActivityResult(RequestPermission()) { Engine.sync(context); revision++ }
+    val calendarPermission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        revision++
+        if (granted) panel = Panel.Events
+    }
+    fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    fun add(session: Session): Boolean {
+        if (!ringer.hasAccess()) {
+            askAccess = true
+            return false
+        }
+        askNotifications()
+        Engine.add(context, session)
+        now = System.currentTimeMillis()
+        revision++
+        return true
+    }
+
+    fun reset() {
+        laterStart = null
+        pickedEnd = null
+        label = ""
+    }
+
+    fun start() {
+        val at = System.currentTimeMillis()
+        val from = laterStart ?: at
+        if (add(Session("timer:$at", from, end, mode, label))) {
+            if (laterStart != null) {
+                Toast.makeText(context, "Set for ${TimeRules.format(from)} to ${TimeRules.format(end)}", Toast.LENGTH_SHORT).show()
+            }
+            planning = false
+            reset()
+        }
+    }
+
+    fun toggle(event: CalendarEvent) {
+        if (sessions.any { it.id == event.id }) {
+            Engine.remove(context, event.id)
+            revision++
+        } else {
+            add(Session(event.id, maxOf(event.begin, System.currentTimeMillis()), event.end, mode, event.title))
+        }
+    }
+
+    fun openCalendar() {
+        if (CalendarRepo.hasPermission(context)) panel = Panel.Events else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+    }
+
+    fun pickStart() {
+        val dialog = TimePickerDialog(context, { _, hour, minuteOfHour ->
+            val at = TimeRules.laterStart(hour, minuteOfHour, System.currentTimeMillis())
+            if (at == null) {
+                Toast.makeText(context, "Choose a time within the next 12 hours", Toast.LENGTH_LONG).show()
+            } else {
+                laterStart = at
+                pickedEnd = null
+            }
+        }, java.time.LocalTime.now().hour, java.time.LocalTime.now().minute, false)
+        dialog.setButton(TimePickerDialog.BUTTON_NEUTRAL, "Now") { _, _ -> laterStart = null; pickedEnd = null }
+        dialog.show()
+    }
+
+    val activeEnd = Sessions.blockEnd(sessions, now)
+    val upcoming = Sessions.upcoming(sessions, now)
+    val event = events.firstOrNull()
+
+    BackHandler(page == Page.Settings) { page = Page.Main }
+    BackHandler(page == Page.Main && planning && activeEnd != null) { planning = false }
+
+    val showActive = activeEnd != null && !planning
+    AnimatedContent(
+        targetState = Pair(page, showActive),
+        transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
+        label = "screen",
+    ) { (shownPage, active) ->
+        when {
+            shownPage == Page.Settings -> {
+                val promoted = NotificationManagerCompat.from(context).canPostPromotedNotifications()
+                val access = ringer.hasAccess()
+                val notify = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                val calendar = CalendarRepo.hasPermission(context)
+                val installs = context.packageManager.canRequestPackageInstalls()
+                val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                SettingsScreen(
+                    buildList {
+                        add(Setting("Do Not Disturb access", if (access) "Allowed" else "Needed to silence your phone", if (access) "Change" else "Allow", !access) {
+                            context.open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                        })
+                        add(Setting("Notifications", if (notify) "Allowed" else "Needed for the countdown", if (notify) "Change" else "Allow", !notify) {
+                            context.open(notificationSettings)
+                        })
+                        add(Setting("Calendar", if (calendar) "Allowed" else "Needed to pick events", if (calendar) "Change" else "Allow", !calendar) {
+                            context.open(context.appSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+                        })
+                        if (Build.VERSION.SDK_INT >= 36) {
+                            add(Setting("Live countdown", if (promoted) "Allowed by Android" else "Turn on Live Updates", "Open", !promoted) {
+                                context.open(
+                                    Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                    notificationSettings,
+                                )
+                            })
+                            add(Setting("Not in the Now Bar?", "Turn on Live notifications for all apps", "Open", false) {
+                                context.open(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                            })
+                        }
+                        add(Setting("App updates", if (installs) "Can install" else "Allow installing updates", if (installs) "Change" else "Allow", !installs) {
+                            context.open(context.appSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
+                        })
+                        val found = release
+                        add(Setting("Check for updates", found?.let { "${it.version} is ready" } ?: "Checked daily", if (found != null) "Install" else "Check", found != null) {
+                            if (found != null) install(found) else checkForUpdate(true)
+                        })
+                    },
+                    updateStatus,
+                ) { page = Page.Main }
+            }
+            active && activeEnd != null -> ActiveScreen(
+                Sessions.desiredMode(sessions, now) ?: mode, now, activeEnd,
+                onExtend = { Engine.extend(context, 15); revision++ },
+                onEnd = { Engine.endNow(context); revision++ },
+                onPlan = { planning = true },
+                onSettings = { page = Page.Settings },
+            )
+            else -> HomeScreen(
+                HomeState(
+                    mode, now, laterStart, end,
+                    eventTitle = event?.title ?: "Calendar",
+                    eventWhen = when {
+                        event == null -> ""
+                        event.begin <= now -> "ends"
+                        else -> "starts"
+                    },
+                    eventDetail = when {
+                        !CalendarRepo.hasPermission(context) -> "Connect"
+                        event == null -> "No events"
+                        event.begin <= now -> TimeRules.format(event.end)
+                        else -> TimeRules.format(event.begin)
+                    },
+                    upcomingDetail = upcoming.firstOrNull()?.let { "${upcoming.size} set, next ${TimeRules.format(it.start)}" } ?: "Nothing planned",
+                    updateVersion = release?.version,
+                ),
+                HomeActions(
+                    mode = { mode = it; store.mode = it },
+                    step = { minutes ->
+                        // Read pickedEnd here: a fast drag sends several steps before the screen redraws.
+                        val from = laterStart ?: now
+                        val current = pickedEnd?.takeIf { it > from } ?: TimeRules.defaultEnd(from)
+                        pickedEnd = TimeRules.step(TimeRules.clamp(current, from), minutes, from)
+                        label = ""
+                    },
+                    pickStart = ::pickStart,
+                    event = {
+                        if (event == null) {
+                            openCalendar()
+                        } else {
+                            // One tap fills the dial from the event; the button below confirms.
+                            laterStart = event.begin.takeIf { it > System.currentTimeMillis() }
+                            pickedEnd = event.end
+                            label = event.title
+                        }
+                    },
+                    upcoming = { panel = Panel.Upcoming },
+                    calendar = ::openCalendar,
+                    settings = { page = Page.Settings },
+                    installUpdate = { release?.let(::install) },
+                    start = ::start,
+                ),
+            )
+        }
+    }
+
+    when (panel) {
+        Panel.Events -> EventsSheet(events, now, mode, sessions.map { it.id }.toSet(), ::toggle) { panel = Panel.None }
+        Panel.Upcoming -> UpcomingSheet(upcoming, { Engine.remove(context, it.id); revision++ }) { panel = Panel.None }
+        Panel.None -> Unit
+    }
+
+    if (askAccess) {
+        AlertDialog(
+            onDismissRequest = { askAccess = false },
+            title = { Text("Allow Do Not Disturb access") },
+            text = { Text("Android needs this before Mutelio can silence your phone and switch it back. Turn it on for Mutelio, then come back.") },
+            confirmButton = {
+                TextButton({ askAccess = false; context.open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }) { Text("Open settings") }
+            },
+            dismissButton = { TextButton({ askAccess = false }) { Text("Not now") } },
+        )
+    }
+}

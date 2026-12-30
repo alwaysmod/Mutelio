@@ -52,6 +52,11 @@ class TimeRulesTest {
         assertEquals(at(1, 0, day = 11), TimeRules.laterStart(1, 0, at(22, 0), zone))
     }
 
+    @Test fun `a later start is moved up to a five minute mark`() {
+        assertEquals(at(14, 15), TimeRules.laterStart(14, 11, at(10, 7), zone))
+        assertEquals(at(0, 0, day = 11), TimeRules.laterStart(23, 58, at(22, 0), zone))
+    }
+
     @Test fun `durations read in hours and minutes`() {
         assertEquals("23 min", TimeRules.duration(23 * 60_000L))
         assertEquals("1 h", TimeRules.duration(60 * 60_000L))

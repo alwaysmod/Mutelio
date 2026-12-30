@@ -1,0 +1,122 @@
+package com.alwaysmod.mutelio.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.alwaysmod.mutelio.ui.theme.Action
+import com.alwaysmod.mutelio.ui.theme.Ink
+import com.alwaysmod.mutelio.ui.theme.Jost
+import com.alwaysmod.mutelio.ui.theme.Muted
+import com.alwaysmod.mutelio.ui.theme.OnCyan
+import com.alwaysmod.mutelio.ui.theme.Page
+import com.alwaysmod.mutelio.ui.theme.Panel
+import com.alwaysmod.mutelio.ui.theme.Well
+
+/** Full-screen background with the faint circles, content in one phone-width column. */
+@Composable
+fun Screen(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(Page), contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val line = Color.White.copy(alpha = 0.05f)
+            drawCircle(line, 190.dp.toPx(), Offset(size.width - 22.dp.toPx(), 60.dp.toPx()), style = Stroke(1.dp.toPx()))
+            drawCircle(line, 260.dp.toPx(), Offset(20.dp.toPx(), 560.dp.toPx()), style = Stroke(1.dp.toPx()))
+        }
+        Column(
+            Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content,
+        )
+    }
+}
+
+/** A raised charcoal card. */
+@Composable
+fun Card(
+    modifier: Modifier = Modifier,
+    corner: Dp = 18.dp,
+    brush: Brush = Panel,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(corner)
+    Column(
+        modifier.shadow(10.dp, shape).clip(shape).background(brush)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+        verticalArrangement = Arrangement.Center,
+        content = content,
+    )
+}
+
+@Composable
+fun Pill(
+    text: String,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    height: Dp = 48.dp,
+    brush: Brush? = null,
+    fill: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier.heightIn(min = height),
+        corner = height / 2,
+        brush = brush ?: if (primary) Action else Panel,
+        onClick = onClick,
+    ) {
+        Text(
+            text,
+            (if (fill) Modifier.fillMaxWidth() else Modifier).padding(horizontal = if (fill) 4.dp else 18.dp, vertical = 8.dp),
+            color = if (primary) OnCyan else Ink,
+            fontFamily = Jost,
+            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = if (height >= 60.dp) 20.sp else 17.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** A list row with a title, a line of detail and one button. */
+@Composable
+fun EntryRow(title: String, detail: String, action: String, primary: Boolean = false, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, color = Ink, fontFamily = Jost, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text(detail, color = Muted, fontFamily = Jost, fontSize = 16.sp)
+            }
+            Pill(action, primary = primary, brush = if (primary) null else SolidColor(Well), fill = false, onClick = onClick)
+        }
+    }
+}

@@ -44,7 +44,7 @@ object TimeRules {
         val next = listOf(today, today.plusDays(1))
             .map { it.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli() }
             .first { it > now }
-        return next.takeIf { it - now <= WINDOW }
+        return ceil(next).takeIf { next - now <= WINDOW }
     }
 
     fun duration(millis: Long): String {
