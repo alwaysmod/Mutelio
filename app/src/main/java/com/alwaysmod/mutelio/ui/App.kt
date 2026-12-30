@@ -68,7 +68,7 @@ private class Leaving(val close: Boolean, val intoChip: Boolean)
 private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
 
 @Composable
-fun App() {
+fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { SessionStore(context) }
     val ringer = remember { RingerController(context) }
@@ -148,6 +148,24 @@ fun App() {
             withContext(Dispatchers.IO) { runCatching { Updater.install(context.applicationContext, found) { download = it } } }
                 .also { download = null }
                 .onFailure { Toast.makeText(context, "Update failed: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    LaunchedEffect(installAsked) {
+        if (!installAsked) return@LaunchedEffect
+        onInstallTaken()
+        UpdateNotices.clear(context)
+        // On its own scope: taking the request above ends this effect.
+        scope.launch {
+            val result = release?.let { Result.success(it) } ?: withContext(Dispatchers.IO) { runCatching { Updater.check() } }
+            val found = result.getOrNull()
+            if (found != null) {
+                release = found
+                install(found)
+            } else {
+                val why = if (result.isFailure) "Could not reach GitHub." else "You have the latest version."
+                Toast.makeText(context, why, Toast.LENGTH_LONG).show()
+            }
         }
     }
 

@@ -14,16 +14,22 @@ import com.alwaysmod.mutelio.R
 object UpdateNotices {
     private const val CHANNEL = "updates"
     private const val ID = 2
+    /** The notification's Update button: opens the app, which downloads straight away. */
+    const val ACTION_INSTALL = "com.alwaysmod.mutelio.INSTALL_UPDATE"
 
-    fun available(context: Context, version: String) =
-        post(context, "Mutelio $version is ready", "Tap to install it.")
+    fun available(context: Context, version: String) {
+        val install = PendingIntent.getActivity(
+            context, 5, Intent(context, MainActivity::class.java).setAction(ACTION_INSTALL), PendingIntent.FLAG_IMMUTABLE,
+        )
+        post(context, "Mutelio $version is ready", "Tap Update to install it.", NotificationCompat.Action(0, "Update", install))
+    }
 
     fun updated(context: Context) =
         post(context, "Mutelio updated to ${BuildConfig.VERSION_NAME}", "Tap to open it again.")
 
     fun clear(context: Context) = NotificationManagerCompat.from(context).cancel(ID)
 
-    private fun post(context: Context, title: String, text: String) {
+    private fun post(context: Context, title: String, text: String, action: NotificationCompat.Action? = null) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
@@ -34,6 +40,7 @@ object UpdateNotices {
             .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)
+            .apply { action?.let(::addAction) }
             .build()
         try {
             manager.notify(ID, notification)
