@@ -61,25 +61,29 @@ import com.alwaysmod.mutelio.ui.theme.Well
 
 /** Full-screen background with the faint circles, content in one phone-width column. */
 @Composable
-fun Screen(content: @Composable ColumnScope.() -> Unit) {
+fun Screen(gap: Dp = 12.dp, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(Page), contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
             val line = Color.White.copy(alpha = 0.05f)
             drawCircle(line, 190.dp.toPx(), Offset(size.width - 22.dp.toPx(), 60.dp.toPx()), style = Stroke(1.dp.toPx()))
             drawCircle(line, 260.dp.toPx(), Offset(20.dp.toPx(), 560.dp.toPx()), style = Stroke(1.dp.toPx()))
         }
-        Column(
-            Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
+        Column(Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()) {
+            // With a footer, the content takes the remaining height, which keeps the footer at the bottom.
+            Column(
+                (if (footer == null) Modifier else Modifier.weight(1f)).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(gap),
+                content = content,
+            )
+            footer?.invoke()
+        }
     }
 }
 
+/** A raised charcoal card. */
 private const val PRESSED = 0.93f
 
-/** A raised charcoal card. */
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
@@ -154,9 +158,9 @@ fun QuickPill(minutes: Int, modifier: Modifier = Modifier, height: Dp = 48.dp, o
 
 /** A list row with a title, a line of detail and one button. */
 @Composable
-fun EntryRow(title: String, detail: String, action: String, primary: Boolean = false, onClick: () -> Unit) {
+fun EntryRow(title: String, detail: String, action: String, primary: Boolean = false, padding: Dp = 16.dp, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = padding), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, color = Ink, fontFamily = Figtree, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 Text(detail, color = Muted, fontFamily = Figtree, fontSize = 16.sp)
