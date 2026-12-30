@@ -37,6 +37,7 @@ import com.alwaysmod.mutelio.alarm.Engine
 import com.alwaysmod.mutelio.calendar.CalendarEvent
 import com.alwaysmod.mutelio.calendar.CalendarRepo
 import com.alwaysmod.mutelio.core.Mode
+import com.alwaysmod.mutelio.core.QuickMute
 import com.alwaysmod.mutelio.core.Session
 import com.alwaysmod.mutelio.core.Sessions
 import com.alwaysmod.mutelio.core.TimeRules
@@ -160,6 +161,14 @@ fun App() {
         }
     }
 
+    fun quick(minutes: Int) {
+        val session = QuickMute.session(System.currentTimeMillis(), minutes, mode)
+        if (add(session)) {
+            planning = false
+            reset()
+        }
+    }
+
     fun toggle(event: CalendarEvent) {
         if (sessions.any { it.id == event.id }) {
             Engine.remove(context, event.id)
@@ -277,6 +286,7 @@ fun App() {
                         pickedEnd = TimeRules.step(TimeRules.clamp(current, from), minutes, from)
                         label = ""
                     },
+                    quick = ::quick,
                     pickStart = ::pickStart,
                     event = {
                         if (event == null) {

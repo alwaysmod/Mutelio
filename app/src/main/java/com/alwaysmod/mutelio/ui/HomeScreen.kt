@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alwaysmod.mutelio.R
 import com.alwaysmod.mutelio.core.Mode
+import com.alwaysmod.mutelio.core.QuickMute
 import com.alwaysmod.mutelio.core.TimeRules
 import com.alwaysmod.mutelio.ui.theme.Cyan
 import com.alwaysmod.mutelio.ui.theme.Ink
@@ -70,6 +71,7 @@ data class HomeState(
 class HomeActions(
     val mode: (Mode) -> Unit,
     val step: (minutes: Int) -> Unit,
+    val quick: (minutes: Int) -> Unit,
     val pickStart: () -> Unit,
     val event: () -> Unit,
     val upcoming: () -> Unit,
@@ -148,10 +150,6 @@ fun HomeScreen(state: HomeState, actions: HomeActions) {
         (state.end - from) / TimeRules.MINUTE.toFloat(),
         spring(stiffness = Spring.StiffnessMediumLow), label = "span",
     )
-    fun step(minutes: Int) {
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        actions.step(minutes)
-    }
     val verb = if (state.mode == Mode.SILENT) "Silence" else "Vibrate"
     val range = if (state.laterStart == null) {
         " until ${TimeRules.format(state.end)}"
@@ -195,8 +193,11 @@ fun HomeScreen(state: HomeState, actions: HomeActions) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf(-15, -5, 5, 15).forEach { minutes ->
-                Pill(if (minutes < 0) "\u2212${-minutes}" else "+$minutes", Modifier.weight(1f)) { step(minutes) }
+            QuickMute.MINUTES.forEach { minutes ->
+                QuickPill(minutes, Modifier.weight(1f)) {
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    actions.quick(minutes)
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,5 +1,8 @@
 package com.alwaysmod.mutelio.ui
 
+import com.alwaysmod.mutelio.ui.theme.Cyan
+import com.alwaysmod.mutelio.core.QuickMute
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -105,6 +108,12 @@ fun Pill(
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** A one-tap length, outlined to set it apart from buttons that only adjust. */
+@Composable
+fun QuickPill(minutes: Int, modifier: Modifier = Modifier, height: Dp = 48.dp, onClick: () -> Unit) {
+    Pill(QuickMute.short(minutes), modifier.border(1.5.dp, Cyan, RoundedCornerShape(height / 2)), height = height, onClick = onClick)
 }
 
 /** A list row with a title, a line of detail and one button. */

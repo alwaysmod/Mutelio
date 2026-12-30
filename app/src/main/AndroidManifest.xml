@@ -33,6 +33,25 @@
             </intent-filter>
         </activity>
 
+        <!-- Reached only from Mutelio's own shortcuts and tile, so other apps can't silence the phone. -->
+        <activity
+            android:name=".quick.QuickMuteActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Mutelio.Sheet" />
+
+        <service
+            android:name=".quick.QuickMuteTile"
+            android:exported="true"
+            android:icon="@drawable/ic_status"
+            android:label="Quick mute"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
         <receiver android:name=".update.InstallReceiver" android:exported="false" />
         <receiver android:name=".alarm.RearmReceiver" android:exported="false">

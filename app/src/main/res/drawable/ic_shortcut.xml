@@ -1,0 +1,7 @@
+<!-- App-icon shortcuts: the face in the app's cyan. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.078571" android:scaleY="0.078571" android:translateX="1" android:translateY="1">
+        <path android:fillType="evenOdd" android:fillColor="#3CCBF4" android:pathData="M140,0a140,140 0,1 1,-0.01,0zM82,87a13,13 0,0 1,26,0v38a13,13 0,0 1,-26,0zM172,87a13,13 0,0 1,26,0v38a13,13 0,0 1,-26,0zM140,181.28L177.47,159.49A11,11 0,0 1,188.53,178.51L161.89,194L188.53,209.49A11,11 0,0 1,177.47,228.51L140,206.72L102.53,228.51A11,11 0,0 1,91.47,209.49L118.11,194L91.47,178.51A11,11 0,0 1,102.53,159.49z" />
+    </group>
+</vector>
