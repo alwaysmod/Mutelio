@@ -1,0 +1,60 @@
+package com.alwaysmod.mutelio.core
+
+import java.time.Instant
+import java.time.ZoneId
+
+/** All instants are epoch milliseconds. Every real time zone offset is a multiple of 5 minutes,
+ *  so rounding the epoch value lands on the clock's 5-minute marks in any zone. */
+object TimeRules {
+    const val MINUTE = 60_000L
+    const val STEP = 5 * MINUTE
+    const val WINDOW = 12 * 60 * MINUTE
+
+    private fun floor(t: Long) = Math.floorDiv(t, STEP) * STEP
+    private fun ceil(t: Long) = floor(t + STEP - 1)
+
+    fun firstEnd(start: Long) = floor(start) + STEP
+
+    fun latestEnd(start: Long) = floor(start + WINDOW)
+
+    fun defaultEnd(start: Long) = ceil(start + 30 * MINUTE)
+
+    fun clamp(end: Long, start: Long) = end.coerceIn(firstEnd(start), latestEnd(start))
+
+    /** Moves by [minutes]; an end that is off the marks (from a calendar event) lands back on them. */
+    fun step(end: Long, minutes: Int, start: Long): Long {
+        val from = if (minutes > 0) floor(end) else ceil(end)
+        return clamp(from + minutes * MINUTE, start)
+    }
+
+    fun format(t: Long, zone: ZoneId = ZoneId.systemDefault()): String = "${clock(t, zone)} ${amPm(t, zone)}"
+
+    fun clock(t: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+        val time = Instant.ofEpochMilli(t).atZone(zone)
+        val hour = time.hour % 12
+        return "${if (hour == 0) 12 else hour}:${time.minute.toString().padStart(2, '0')}"
+    }
+
+    fun amPm(t: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        if (Instant.ofEpochMilli(t).atZone(zone).hour < 12) "am" else "pm"
+
+    /** The next time the clock reads [hour]:[minute], or null if that is more than 12 hours away. */
+    fun laterStart(hour: Int, minute: Int, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val next = listOf(today, today.plusDays(1))
+            .map { it.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli() }
+            .first { it > now }
+        return next.takeIf { it - now <= WINDOW }
+    }
+
+    fun duration(millis: Long): String {
+        val total = (millis + MINUTE - 1) / MINUTE
+        val hours = total / 60
+        val minutes = total % 60
+        return when {
+            hours == 0L -> "$minutes min"
+            minutes == 0L -> "$hours h"
+            else -> "$hours h $minutes min"
+        }
+    }
+}

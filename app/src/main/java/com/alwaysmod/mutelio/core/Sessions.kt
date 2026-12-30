@@ -1,0 +1,42 @@
+package com.alwaysmod.mutelio.core
+
+enum class Mode { SILENT, VIBRATE }
+
+/** One timer: the phone is in [mode] from [start] (inclusive) to [end] (exclusive). */
+data class Session(val id: String, val start: Long, val end: Long, val mode: Mode, val label: String) {
+    fun activeAt(t: Long) = t >= start && t < end
+}
+
+object Sessions {
+    fun active(all: List<Session>, now: Long) = all.filter { it.activeAt(now) }
+
+    fun upcoming(all: List<Session>, now: Long) = all.filter { it.start > now }.sortedBy { it.start }
+
+    fun desiredMode(all: List<Session>, now: Long): Mode? {
+        val active = active(all, now)
+        return when {
+            active.isEmpty() -> null
+            active.any { it.mode == Mode.SILENT } -> Mode.SILENT
+            else -> Mode.VIBRATE
+        }
+    }
+
+    fun nextBoundary(all: List<Session>, now: Long): Long? =
+        all.flatMap { listOf(it.start, it.end) }.filter { it > now }.minOrNull()
+
+    /** When the ringer finally comes back, following overlapping and back-to-back timers. */
+    fun blockEnd(all: List<Session>, now: Long): Long? {
+        var end = active(all, now).maxOfOrNull { it.end } ?: return null
+        while (true) {
+            end = all.filter { it.start <= end && it.end > end }.maxOfOrNull { it.end } ?: return end
+        }
+    }
+
+    fun extend(all: List<Session>, now: Long, minutes: Int): List<Session> {
+        val last = active(all, now).maxByOrNull { it.end } ?: return all
+        val end = TimeRules.clamp(last.end + minutes * TimeRules.MINUTE, now)
+        return all.map { if (it.id == last.id) it.copy(end = end) else it }
+    }
+
+    fun endNow(all: List<Session>, now: Long) = all.filterNot { it.activeAt(now) }
+}

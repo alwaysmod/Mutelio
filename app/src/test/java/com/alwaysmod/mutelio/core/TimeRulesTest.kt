@@ -1,0 +1,61 @@
+package com.alwaysmod.mutelio.core
+
+import java.time.LocalDateTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TimeRulesTest {
+    private val zone = ZoneId.of("Europe/London")
+    private fun at(h: Int, m: Int, s: Int = 0, day: Int = 10, month: Int = 3) =
+        LocalDateTime.of(2026, month, day, h, m, s).atZone(zone).toInstant().toEpochMilli()
+
+    @Test fun `first end is the next five minute mark`() {
+        assertEquals(at(10, 10), TimeRules.firstEnd(at(10, 7, 30)))
+        assertEquals(at(10, 15), TimeRules.firstEnd(at(10, 10)))
+        assertEquals(at(0, 0, day = 11), TimeRules.firstEnd(at(23, 58)))
+    }
+
+    @Test fun `default end is at least thirty minutes on a five minute mark`() {
+        assertEquals(at(10, 40), TimeRules.defaultEnd(at(10, 7)))
+        assertEquals(at(10, 40), TimeRules.defaultEnd(at(10, 10)))
+    }
+
+    @Test fun `stepping is clamped between the first mark and twelve hours`() {
+        val start = at(10, 7)
+        assertEquals(at(10, 45), TimeRules.step(at(10, 30), 15, start))
+        assertEquals(at(10, 10), TimeRules.step(at(10, 15), -15, start))
+        assertEquals(at(22, 5), TimeRules.step(at(22, 0), 15, start))
+    }
+
+    @Test fun `stepping from an off mark event end lands on marks`() {
+        assertEquals(at(10, 50), TimeRules.step(at(10, 47), 5, at(10, 7)))
+        assertEquals(at(10, 45), TimeRules.step(at(10, 47), -5, at(10, 7)))
+    }
+
+    @Test fun `twelve hours is real time across a clock change`() {
+        // UK clocks jump 1am -> 2am on 29 March 2026.
+        val start = at(20, 0, day = 28)
+        assertEquals(at(9, 0, day = 29), TimeRules.latestEnd(start))
+    }
+
+    @Test fun `times read as twelve hour`() {
+        assertEquals("12:05 am", TimeRules.format(at(0, 5), zone))
+        assertEquals("12:00 pm", TimeRules.format(at(12, 0), zone))
+        assertEquals("2:45 pm", TimeRules.format(at(14, 45), zone))
+    }
+
+    @Test fun `later start is the next time the clock shows it, within twelve hours`() {
+        val now = at(10, 7)
+        assertEquals(at(14, 0), TimeRules.laterStart(14, 0, now, zone))
+        assertEquals(null, TimeRules.laterStart(9, 0, now, zone))
+        assertEquals(at(1, 0, day = 11), TimeRules.laterStart(1, 0, at(22, 0), zone))
+    }
+
+    @Test fun `durations read in hours and minutes`() {
+        assertEquals("23 min", TimeRules.duration(23 * 60_000L))
+        assertEquals("1 h", TimeRules.duration(60 * 60_000L))
+        assertEquals("2 h 5 min", TimeRules.duration(125 * 60_000L))
+        assertEquals("1 min", TimeRules.duration(20_000L))
+    }
+}
