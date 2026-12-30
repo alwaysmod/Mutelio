@@ -1,8 +1,9 @@
 name: Release
 
+# Releases are built and uploaded by hand, so that the signing key stays off GitHub.
+# To build one here instead, add the two MUTELIO_ secrets and run this on a version tag.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
