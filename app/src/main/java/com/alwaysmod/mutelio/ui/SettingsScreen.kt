@@ -30,7 +30,7 @@ fun SettingsScreen(settings: List<Setting>, updateStatus: String, onBack: () -> 
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Version ${BuildConfig.VERSION_NAME}. $updateStatus", color = Muted, fontFamily = Figtree, fontSize = 16.sp, textAlign = TextAlign.Center)
             Text(
-                "github.com/alwaysmod/Mutelio",
+                "https://github.com/alwaysmod/Mutelio",
                 // runCatching: a phone with no browser would otherwise crash here.
                 Modifier.clickable(role = Role.Button) { runCatching { uris.openUri("https://github.com/alwaysmod/Mutelio") } }.padding(vertical = 8.dp),
                 color = Cyan, fontFamily = Figtree, fontSize = 16.sp, textDecoration = TextDecoration.Underline,
