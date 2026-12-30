@@ -52,10 +52,16 @@ object TimeRules {
         return ceil(next).takeIf { next - now <= WINDOW }
     }
 
-    /** Time left as the notification writes it: "10h 20m", or "20m" under an hour. */
+    /** Time left as the notification writes it: "10h 20m", "2h" on the hour, "20m" under one. */
     fun left(millis: Long): String {
         val total = (millis + MINUTE - 1) / MINUTE
-        return if (total < 60) "${total}m" else "${total / 60}h ${total % 60}m"
+        val hours = total / 60
+        val minutes = total % 60
+        return when {
+            hours == 0L -> "${minutes}m"
+            minutes == 0L -> "${hours}h"
+            else -> "${hours}h ${minutes}m"
+        }
     }
 
     /** How far [now] is from [start] to [end], out of 1000. */
