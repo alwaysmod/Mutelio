@@ -109,7 +109,7 @@ fun ActiveScreen(
             }
         }
         Text(
-            if (mode == Mode.SILENT) "Then back to how it was. Alarms still sound." else "Then back to how it was.",
+            if (mode == Mode.SILENT) "Then sound on. Alarms still sound." else "Then sound on.",
             Modifier.fillMaxWidth(), color = Muted, fontFamily = Figtree, fontSize = 17.sp, textAlign = TextAlign.Center,
         )
         Pill(

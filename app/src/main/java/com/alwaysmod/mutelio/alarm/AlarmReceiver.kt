@@ -8,13 +8,11 @@ import com.alwaysmod.mutelio.live.LiveCountdown
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            BOUNDARY -> Engine.sync(context)
-            // Redraws the countdown only, so a ringer changed by hand is left alone.
-            TICK -> LiveCountdown.update(context, SessionStore(context).sessions, System.currentTimeMillis())
-            EXTEND -> Engine.extend(context, 15)
-            END_NOW -> Engine.endNow(context)
-            INDEFINITE -> Engine.makeEndless(context)
+        // Redraws the countdown only, so a ringer changed by hand is left alone.
+        if (intent.action == TICK) {
+            LiveCountdown.update(context, SessionStore(context).sessions, System.currentTimeMillis())
+        } else {
+            intent.action?.let { RingerService.run(context, it) }
         }
     }
 

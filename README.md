@@ -1,6 +1,6 @@
 # Mutelio
 
-Puts an Android phone on silent or vibrate for a set time, then puts it back.
+Puts an Android phone on silent or vibrate for a set time, then turns sound back on. Two short buzzes tell you a timer ran out.
 
 <p align="center">
   <img src="docs/screenshot.png" alt="Mutelio main screen: a clock-face dial set to silence the phone until 1:35 pm" width="320">

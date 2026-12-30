@@ -5,11 +5,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.alwaysmod.mutelio.core.Ringer
 import com.alwaysmod.mutelio.core.RingerPlan
 import com.alwaysmod.mutelio.core.Session
 import com.alwaysmod.mutelio.core.Sessions
 import com.alwaysmod.mutelio.data.SessionStore
 import com.alwaysmod.mutelio.live.LiveCountdown
+import com.alwaysmod.mutelio.ringer.Buzzer
 import com.alwaysmod.mutelio.ringer.RingerController
 
 /**
@@ -20,19 +22,25 @@ import com.alwaysmod.mutelio.ringer.RingerController
 object Engine {
     fun sync(context: Context, now: Long = System.currentTimeMillis()) {
         val store = SessionStore(context)
-        val all = store.sessions.filter { it.end > now }
+        // Timers ended or removed by hand are already gone from the store, so these ran out.
+        val (all, expired) = store.sessions.partition { it.end > now }
         store.sessions = all
 
         val controller = RingerController(context)
+        val before = store.ringer
         val change = RingerPlan.reconcile(
             Sessions.desiredMode(all, now),
             Sessions.active(all, now).map { it.id }.toSet(),
             controller.current(),
-            store.ringer,
+            before,
+            expired.isNotEmpty(),
         )
         try {
             change.set?.let(controller::set)
-            store.ringer = change.state
+            val actual = controller.current()
+            store.ringer = RingerPlan.settle(before, change, actual)
+            // After the switch, and only once it has taken: a silent phone would swallow the buzz.
+            if (change.buzz && actual == Ringer.NORMAL) Buzzer(context).twice()
         } catch (e: SecurityException) {
             // Do Not Disturb access was withdrawn; keep the old state so it is retried next time.
             Log.w("Mutelio", "Cannot change the ringer", e)

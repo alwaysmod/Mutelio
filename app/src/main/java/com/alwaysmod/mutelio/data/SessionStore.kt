@@ -32,14 +32,14 @@ class SessionStore(context: Context) {
 
     var ringer: RingerState
         get() = RingerState(
-            prefs.getString("previous", null)?.let(Ringer::valueOf),
             prefs.getString("applied", null)?.let(Ringer::valueOf),
             prefs.getStringSet("activeIds", emptySet())!!.toSet(),
+            prefs.getBoolean("ranOut", false),
         )
         set(value) = prefs.edit()
-            .putString("previous", value.previous?.name)
             .putString("applied", value.applied?.name)
             .putStringSet("activeIds", value.activeIds)
+            .putBoolean("ranOut", value.ranOut)
             .apply()
 
     var mode: Mode

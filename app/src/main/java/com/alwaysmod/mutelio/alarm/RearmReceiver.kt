@@ -9,7 +9,7 @@ import com.alwaysmod.mutelio.update.UpdateWorker
 /** Alarms are lost on reboot and update, and shift with the clock, so set them up again. */
 class RearmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Engine.sync(context)
+        RingerService.run(context, AlarmReceiver.BOUNDARY)
         UpdateWorker.schedule(context)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) UpdateNotices.updated(context)
     }
