@@ -8,14 +8,18 @@ import java.time.ZoneId
 object TimeRules {
     const val MINUTE = 60_000L
     const val STEP = 5 * MINUTE
+    /** How far ahead a start time or calendar event can be. */
     const val WINDOW = 12 * 60 * MINUTE
+
+    /** The longest the phone stays quiet on one timer. */
+    const val MAX_LENGTH = 8 * 60 * MINUTE
 
     private fun floor(t: Long) = Math.floorDiv(t, STEP) * STEP
     private fun ceil(t: Long) = floor(t + STEP - 1)
 
     fun firstEnd(start: Long) = floor(start) + STEP
 
-    fun latestEnd(start: Long) = floor(start + WINDOW)
+    fun latestEnd(start: Long) = floor(start + MAX_LENGTH)
 
     fun defaultEnd(start: Long) = ceil(start + 30 * MINUTE)
 

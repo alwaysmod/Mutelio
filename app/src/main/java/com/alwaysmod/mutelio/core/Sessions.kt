@@ -32,10 +32,12 @@ object Sessions {
         }
     }
 
+    fun capped(session: Session) = session.copy(end = minOf(session.end, session.start + TimeRules.MAX_LENGTH))
+
     fun extend(all: List<Session>, now: Long, minutes: Int): List<Session> {
         val last = active(all, now).maxByOrNull { it.end } ?: return all
-        val end = TimeRules.clamp(last.end + minutes * TimeRules.MINUTE, now)
-        return all.map { if (it.id == last.id) it.copy(end = end) else it }
+        val longer = capped(last.copy(end = last.end + minutes * TimeRules.MINUTE))
+        return all.map { if (it.id == last.id) longer else it }
     }
 
     fun endNow(all: List<Session>, now: Long) = all.filterNot { it.activeAt(now) }

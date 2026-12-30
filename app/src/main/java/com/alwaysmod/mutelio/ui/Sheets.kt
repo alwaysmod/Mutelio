@@ -59,7 +59,7 @@ fun EventsSheet(
             EntryRow(
                 event.title,
                 if (on) "On now, ends ${TimeRules.format(event.end)}" else span(event.begin, event.end),
-                if (set) "Added" else if (on) "Until ${TimeRules.format(event.end)}" else "Add",
+                if (set) "Added" else if (on) "Until ${TimeRules.format(minOf(event.end, now + TimeRules.MAX_LENGTH))}" else "Add",
                 primary = on && !set,
             ) { onToggle(event) }
         }

@@ -2,7 +2,7 @@
 
 Puts an Android phone on silent or vibrate for a set time, then puts it back.
 
-- Pick the end time on a clock-face dial, in 5-minute steps, up to 12 hours ahead.
+- Pick the end time on a clock-face dial, in 5-minute steps, up to 8 hours ahead.
 - Start now, later, or around a calendar event.
 - Several timers can be planned; overlapping ones are joined.
 - A live countdown shows while the phone is silenced.

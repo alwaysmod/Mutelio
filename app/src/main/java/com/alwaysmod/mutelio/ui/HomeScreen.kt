@@ -1,5 +1,10 @@
 package com.alwaysmod.mutelio.ui
 
+import androidx.compose.material3.TextButton
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import com.alwaysmod.mutelio.ui.theme.FixedDigits
 import androidx.compose.ui.platform.LocalDensity
 import android.view.HapticFeedbackConstants
@@ -59,6 +64,7 @@ data class HomeState(
     val eventDetail: String,
     val upcomingDetail: String,
     val updateVersion: String?,
+    val canReset: Boolean = false,
 )
 
 class HomeActions(
@@ -71,6 +77,7 @@ class HomeActions(
     val settings: () -> Unit,
     val installUpdate: () -> Unit,
     val start: () -> Unit,
+    val reset: () -> Unit,
 )
 
 @Composable
@@ -106,19 +113,29 @@ private fun ModeTabs(mode: Mode, onMode: (Mode) -> Unit) {
     }
 }
 
-/** The big time; digits roll up or down as it changes. */
+/** The big time; only the digits that change roll up or down. */
 @Composable
 private fun RollingTime(time: Long) {
-    AnimatedContent(
-        targetState = time,
-        transitionSpec = {
-            val up = if (targetState > initialState) 1 else -1
-            slideInVertically { it * up / 2 } togetherWith slideOutVertically { -it * up / 2 }
-        },
-        contentAlignment = Alignment.Center,
-        contentKey = { TimeRules.clock(it) },
-        label = "time",
-    ) { Text(TimeRules.clock(it), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 56.sp, fontWeight = FontWeight.SemiBold) }
+    // Which way to roll: kept outside the digits, as an unchanged digit remembers an older time.
+    val last = remember { longArrayOf(time, 1) }
+    if (time != last[0]) {
+        last[1] = if (time > last[0]) 1 else -1
+        last[0] = time
+    }
+    val up = last[1].toInt()
+    val text = TimeRules.clock(time)
+    Row {
+        text.forEachIndexed { index, digit ->
+            // Counted from the right, so minutes stay put when the hour gains a digit.
+            key(text.length - index) {
+                AnimatedContent(
+                    targetState = digit,
+                    transitionSpec = { slideInVertically { it * up / 2 } + fadeIn() togetherWith slideOutVertically { -it * up / 2 } + fadeOut() },
+                    label = "digit",
+                ) { Text(it.toString(), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 50.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -157,16 +174,21 @@ fun HomeScreen(state: HomeState, actions: HomeActions) {
                 onTurn = actions.step,
             ) {
                 // Equal space above and below keeps the time itself in the middle of the ring.
-                val side = with(LocalDensity.current) { 56.sp.toDp() }
+                val side = with(LocalDensity.current) { 50.sp.toDp() }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.height(side), contentAlignment = Alignment.BottomCenter) {
-                        Text("Until", color = Muted, fontFamily = Jost, fontSize = 16.sp)
+                        Text("Until", color = Muted, fontFamily = Jost, fontSize = 15.sp)
                     }
                     RollingTime(state.end)
                     Column(Modifier.height(side), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Jost, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text(TimeRules.duration(state.end - start), color = Muted, fontFamily = Jost, fontSize = 17.sp)
+                        Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Jost, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(TimeRules.duration(state.end - start), color = Muted, fontFamily = Jost, fontSize = 15.sp)
                     }
+                }
+            }
+            if (state.canReset) {
+                TextButton(actions.reset, Modifier.align(Alignment.BottomEnd)) {
+                    Text("Reset", color = Cyan, fontFamily = Jost, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }

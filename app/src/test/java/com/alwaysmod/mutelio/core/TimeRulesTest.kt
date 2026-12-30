@@ -21,11 +21,11 @@ class TimeRulesTest {
         assertEquals(at(10, 40), TimeRules.defaultEnd(at(10, 10)))
     }
 
-    @Test fun `stepping is clamped between the first mark and twelve hours`() {
+    @Test fun `stepping is clamped between the first mark and eight hours`() {
         val start = at(10, 7)
         assertEquals(at(10, 45), TimeRules.step(at(10, 30), 15, start))
         assertEquals(at(10, 10), TimeRules.step(at(10, 15), -15, start))
-        assertEquals(at(22, 5), TimeRules.step(at(22, 0), 15, start))
+        assertEquals(at(18, 5), TimeRules.step(at(18, 0), 15, start))
     }
 
     @Test fun `stepping from an off mark event end lands on marks`() {
@@ -33,10 +33,10 @@ class TimeRulesTest {
         assertEquals(at(10, 45), TimeRules.step(at(10, 47), -5, at(10, 7)))
     }
 
-    @Test fun `twelve hours is real time across a clock change`() {
+    @Test fun `eight hours is real time across a clock change`() {
         // UK clocks jump 1am -> 2am on 29 March 2026.
         val start = at(20, 0, day = 28)
-        assertEquals(at(9, 0, day = 29), TimeRules.latestEnd(start))
+        assertEquals(at(5, 0, day = 29), TimeRules.latestEnd(start))
     }
 
     @Test fun `times read as twelve hour`() {

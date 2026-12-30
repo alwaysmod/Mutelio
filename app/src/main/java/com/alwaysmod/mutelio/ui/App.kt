@@ -276,6 +276,7 @@ fun App() {
                     },
                     upcomingDetail = upcoming.firstOrNull()?.let { "${upcoming.size} set, next ${TimeRules.format(it.start)}" } ?: "Nothing planned",
                     updateVersion = release?.version,
+                    canReset = pickedEnd != null || laterStart != null,
                 ),
                 HomeActions(
                     mode = { mode = it; store.mode = it },
@@ -302,6 +303,7 @@ fun App() {
                     settings = { page = Page.Settings },
                     installUpdate = { release?.let(::install) },
                     start = ::start,
+                    reset = ::reset,
                 ),
             )
         }

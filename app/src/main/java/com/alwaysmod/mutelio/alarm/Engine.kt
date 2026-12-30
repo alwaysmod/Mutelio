@@ -44,7 +44,7 @@ object Engine {
 
     fun add(context: Context, session: Session) {
         val store = SessionStore(context)
-        store.sessions = store.sessions.filterNot { it.id == session.id } + session
+        store.sessions = store.sessions.filterNot { it.id == session.id } + Sessions.capped(session)
         sync(context)
     }
 

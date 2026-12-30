@@ -37,4 +37,16 @@ class SessionsTest {
         val out = Sessions.endNow(listOf(s("a", 0, 100), s("c", 500, 600)), 10)
         assertEquals(listOf("c"), out.map { it.id })
     }
+
+    @Test fun `no timer lasts more than eight hours`() {
+        val h = 60 * TimeRules.MINUTE
+        assertEquals(9 * h, Sessions.capped(s("event", h, 14 * h)).end)
+        assertEquals(3 * h, Sessions.capped(s("short", h, 3 * h)).end)
+    }
+
+    @Test fun `extending stops eight hours after the timer started`() {
+        val h = 60 * TimeRules.MINUTE
+        val out = Sessions.extend(listOf(s("a", 0, 8 * h)), 2 * h, 15)
+        assertEquals(8 * h, out.single().end)
+    }
 }
