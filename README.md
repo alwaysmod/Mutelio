@@ -30,4 +30,4 @@ It needs two repository secrets: `MUTELIO_KEYSTORE_BASE64` and `MUTELIO_KEYSTORE
 
 ## Credits
 
-Jost typeface, SIL Open Font License (`licenses/Jost-OFL.txt`).
+Figtree and Barlow typefaces, SIL Open Font License (`licenses/Figtree-OFL.txt`, `licenses/Barlow-OFL.txt`).

@@ -55,9 +55,10 @@ import com.alwaysmod.mutelio.R
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.QuickMute
 import com.alwaysmod.mutelio.core.TimeRules
+import com.alwaysmod.mutelio.ui.theme.Barlow
 import com.alwaysmod.mutelio.ui.theme.Cyan
 import com.alwaysmod.mutelio.ui.theme.Ink
-import com.alwaysmod.mutelio.ui.theme.Jost
+import com.alwaysmod.mutelio.ui.theme.Figtree
 import com.alwaysmod.mutelio.ui.theme.Muted
 
 data class HomeState(
@@ -93,7 +94,7 @@ class HomeActions(
 fun Header(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), "Back", tint = Ink) }
-        Text(title, Modifier.weight(1f), color = Ink, fontFamily = Jost, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, Modifier.weight(1f), color = Ink, fontFamily = Figtree, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         actions()
     }
 }
@@ -112,7 +113,7 @@ private fun ModeTabs(mode: Mode, onMode: (Mode) -> Unit) {
                         Text(
                             if (item == Mode.SILENT) "Silent" else "Vibrate",
                             color = if (item == mode) Ink else Muted,
-                            fontFamily = Jost, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
+                            fontFamily = Figtree, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -141,7 +142,7 @@ private fun RollingTime(time: Long) {
                     targetState = digit,
                     transitionSpec = { slideInVertically { it * up / 2 } + fadeIn() togetherWith slideOutVertically { -it * up / 2 } + fadeOut() },
                     label = "digit",
-                ) { Text(it.toString(), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 58.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(it.toString(), color = Ink, style = FixedDigits, fontFamily = Barlow, fontSize = 63.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -191,18 +192,18 @@ fun HomeScreen(state: HomeState, actions: HomeActions, sweepIn: Boolean = false,
                 val side = with(LocalDensity.current) { 58.sp.toDp() }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.height(side), contentAlignment = Alignment.BottomCenter) {
-                        Text("Until", color = Muted, fontFamily = Jost, fontSize = 15.sp)
+                        Text("Until", color = Muted, fontFamily = Figtree, fontSize = 15.sp)
                     }
                     RollingTime(state.end)
                     Column(Modifier.height(side).offset(y = (-10).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Jost, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text(TimeRules.duration(state.end - from), color = Muted, fontFamily = Jost, fontSize = 19.sp)
+                        Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Figtree, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(TimeRules.duration(state.end - from), color = Muted, fontFamily = Figtree, fontSize = 19.sp)
                     }
                 }
             }
             if (state.canReset) {
                 TextButton(actions.reset, Modifier.align(Alignment.BottomEnd)) {
-                    Text("Reset", color = Cyan, fontFamily = Jost, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Reset", color = Cyan, fontFamily = Figtree, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -217,8 +218,8 @@ fun HomeScreen(state: HomeState, actions: HomeActions, sweepIn: Boolean = false,
         }
         Card(Modifier.fillMaxWidth().height(64.dp), onClick = actions.upcoming) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Upcoming", Modifier.weight(1f), color = Ink, fontFamily = Jost, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                Text(state.upcomingDetail, color = Muted, fontFamily = Jost, fontSize = 16.sp)
+                Text("Upcoming", Modifier.weight(1f), color = Ink, fontFamily = Figtree, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(state.upcomingDetail, color = Muted, fontFamily = Figtree, fontSize = 16.sp)
             }
         }
         Pill(verb + range, Modifier.fillMaxWidth(), primary = true, height = 60.dp, onClick = actions.start)
@@ -229,12 +230,12 @@ fun HomeScreen(state: HomeState, actions: HomeActions, sweepIn: Boolean = false,
 private fun InfoCard(label: String, value: String, modifier: Modifier, onClick: () -> Unit, prefix: String = "") {
     Card(modifier.height(86.dp), onClick = onClick) {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            Text(label, color = Ink, fontFamily = Jost, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = Ink, fontFamily = Figtree, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row {
                 if (prefix.isNotEmpty()) {
-                    Text("$prefix ", Modifier.alignByBaseline(), color = Muted, fontFamily = Jost, fontSize = 14.sp)
+                    Text("$prefix ", Modifier.alignByBaseline(), color = Muted, fontFamily = Figtree, fontSize = 14.sp)
                 }
-                Text(value, Modifier.alignByBaseline(), color = Ink, fontFamily = Jost, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, Modifier.alignByBaseline(), color = Ink, fontFamily = Figtree, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

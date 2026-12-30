@@ -33,7 +33,8 @@ import com.alwaysmod.mutelio.R
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.TimeRules
 import com.alwaysmod.mutelio.ui.theme.Ink
-import com.alwaysmod.mutelio.ui.theme.Jost
+import com.alwaysmod.mutelio.ui.theme.Barlow
+import com.alwaysmod.mutelio.ui.theme.Figtree
 import com.alwaysmod.mutelio.ui.theme.Muted
 
 private fun countdown(millis: Long): String {
@@ -72,7 +73,7 @@ fun ActiveScreen(
         Header("Mutelio") { IconButton(onSettings) { Icon(painterResource(R.drawable.ic_settings), "Settings", tint = Ink) } }
         Text(
             "${if (mode == Mode.SILENT) "Silent" else "Vibrate"} until ${TimeRules.format(end)}",
-            Modifier.fillMaxWidth(), color = Ink, fontFamily = Jost, fontSize = 26.sp,
+            Modifier.fillMaxWidth(), color = Ink, fontFamily = Figtree, fontSize = 26.sp,
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
         )
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -92,16 +93,16 @@ fun ActiveScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(side))
-                    Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Jost, fontSize = 60.sp, fontWeight = FontWeight.SemiBold)
+                    Text(countdown(left), color = Ink, style = FixedDigits, fontFamily = Barlow, fontSize = 65.sp, fontWeight = FontWeight.SemiBold)
                     Box(Modifier.height(side), contentAlignment = Alignment.TopCenter) {
-                        Text("left", color = Muted, fontFamily = Jost, fontSize = 16.sp)
+                        Text("left", color = Muted, fontFamily = Figtree, fontSize = 16.sp)
                     }
                 }
             }
         }
         Text(
             if (mode == Mode.SILENT) "Then back to how it was. Alarms still sound." else "Then back to how it was.",
-            Modifier.fillMaxWidth(), color = Muted, fontFamily = Jost, fontSize = 17.sp, textAlign = TextAlign.Center,
+            Modifier.fillMaxWidth(), color = Muted, fontFamily = Figtree, fontSize = 17.sp, textAlign = TextAlign.Center,
         )
         Pill("Add 15 min", Modifier.fillMaxWidth(), height = androidx.compose.ui.unit.Dp(60f), onClick = onExtend)
         Pill("End now", Modifier.fillMaxWidth(), primary = true, height = androidx.compose.ui.unit.Dp(60f), onClick = ::end)

@@ -20,7 +20,7 @@ import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.Session
 import com.alwaysmod.mutelio.core.TimeRules
 import com.alwaysmod.mutelio.ui.theme.Ink
-import com.alwaysmod.mutelio.ui.theme.Jost
+import com.alwaysmod.mutelio.ui.theme.Figtree
 import com.alwaysmod.mutelio.ui.theme.Muted
 import com.alwaysmod.mutelio.ui.theme.Sheet
 
@@ -32,8 +32,8 @@ private fun Panel(title: String, note: String, onClose: () -> Unit, content: @Co
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(title, color = Ink, fontFamily = Jost, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-            Text(note, color = Muted, fontFamily = Jost, fontSize = 16.sp)
+            Text(title, color = Ink, fontFamily = Figtree, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            Text(note, color = Muted, fontFamily = Figtree, fontSize = 16.sp)
             content()
         }
     }
@@ -52,7 +52,7 @@ fun EventsSheet(
 ) {
     val verb = if (mode == Mode.SILENT) "Silent" else "Vibrate"
     Panel("Calendar events", "$verb for an event in the next 12 hours", onClose) {
-        if (events.isEmpty()) Text("Nothing on in the next 12 hours.", color = Ink, fontFamily = Jost, fontSize = 17.sp)
+        if (events.isEmpty()) Text("Nothing on in the next 12 hours.", color = Ink, fontFamily = Figtree, fontSize = 17.sp)
         events.forEach { event ->
             val on = event.begin <= now
             val set = event.id in added
@@ -70,7 +70,7 @@ fun EventsSheet(
 fun UpcomingSheet(sessions: List<Session>, onRemove: (Session) -> Unit, onClose: () -> Unit) {
     Panel("Upcoming", "Your phone switches by itself at these times", onClose) {
         if (sessions.isEmpty()) {
-            Text("Nothing planned. Pick a later start time, or add a calendar event.", color = Ink, fontFamily = Jost, fontSize = 17.sp)
+            Text("Nothing planned. Pick a later start time, or add a calendar event.", color = Ink, fontFamily = Figtree, fontSize = 17.sp)
         }
         sessions.forEach { session ->
             val kind = if (session.mode == Mode.SILENT) "Silent" else "Vibrate"

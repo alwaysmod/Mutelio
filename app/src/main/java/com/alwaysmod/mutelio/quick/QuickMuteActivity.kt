@@ -45,7 +45,7 @@ import com.alwaysmod.mutelio.core.TimeRules
 import com.alwaysmod.mutelio.ringer.RingerController
 import com.alwaysmod.mutelio.ui.QuickPill
 import com.alwaysmod.mutelio.ui.theme.Ink
-import com.alwaysmod.mutelio.ui.theme.Jost
+import com.alwaysmod.mutelio.ui.theme.Figtree
 import com.alwaysmod.mutelio.ui.theme.MutelioTheme
 import com.alwaysmod.mutelio.ui.theme.Sheet
 
@@ -93,7 +93,7 @@ class QuickMuteActivity : ComponentActivity() {
                             .padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Silence for", color = Ink, fontFamily = Jost, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Silence for", color = Ink, fontFamily = Figtree, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         QuickMute.MINUTES.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 pair.forEach { minutes ->

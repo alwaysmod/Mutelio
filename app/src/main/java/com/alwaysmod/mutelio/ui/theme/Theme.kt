@@ -25,10 +25,14 @@ val Panel = Brush.linearGradient(listOf(Color(0xFF384050), Color(0xFF262C37)))
 val Action = Brush.horizontalGradient(listOf(Color(0xFF55D6F7), Color(0xFF2FA6EE)))
 
 @OptIn(ExperimentalTextApi::class)
-private fun jost(weight: Int) =
-    Font(R.font.jost, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+private fun figtree(weight: Int) =
+    Font(R.font.figtree, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
 
-val Jost = FontFamily(jost(400), jost(500), jost(600))
+/** The text face. */
+val Figtree = FontFamily(figtree(400), figtree(500), figtree(600))
+
+/** The big times: the time on the dial and the countdown. */
+val Barlow = FontFamily(Font(R.font.barlow_semibold, FontWeight.SemiBold))
 
 /** Every digit the same width, so a running time does not shift sideways. */
 val FixedDigits = TextStyle(fontFeatureSettings = "tnum")
@@ -43,12 +47,12 @@ fun MutelioTheme(content: @Composable () -> Unit) {
             surfaceContainerHighest = Well, primaryContainer = Color(0xFF17475A), onPrimaryContainer = Ink,
         ),
         typography = Typography(
-            headlineSmall = base.headlineSmall.copy(fontFamily = Jost, fontWeight = FontWeight.SemiBold),
-            titleLarge = base.titleLarge.copy(fontFamily = Jost, fontWeight = FontWeight.SemiBold),
-            titleMedium = base.titleMedium.copy(fontFamily = Jost),
-            bodyLarge = base.bodyLarge.copy(fontFamily = Jost),
-            bodyMedium = base.bodyMedium.copy(fontFamily = Jost),
-            labelLarge = base.labelLarge.copy(fontFamily = Jost),
+            headlineSmall = base.headlineSmall.copy(fontFamily = Figtree, fontWeight = FontWeight.SemiBold),
+            titleLarge = base.titleLarge.copy(fontFamily = Figtree, fontWeight = FontWeight.SemiBold),
+            titleMedium = base.titleMedium.copy(fontFamily = Figtree),
+            bodyLarge = base.bodyLarge.copy(fontFamily = Figtree),
+            bodyMedium = base.bodyMedium.copy(fontFamily = Figtree),
+            labelLarge = base.labelLarge.copy(fontFamily = Figtree),
         ),
         content = content,
     )

@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alwaysmod.mutelio.ui.theme.Action
 import com.alwaysmod.mutelio.ui.theme.Ink
-import com.alwaysmod.mutelio.ui.theme.Jost
+import com.alwaysmod.mutelio.ui.theme.Figtree
 import com.alwaysmod.mutelio.ui.theme.Muted
 import com.alwaysmod.mutelio.ui.theme.OnCyan
 import com.alwaysmod.mutelio.ui.theme.Page
@@ -138,7 +138,7 @@ fun Pill(
             text,
             (if (fill) Modifier.fillMaxWidth() else Modifier).padding(horizontal = if (fill) 4.dp else 18.dp, vertical = 8.dp),
             color = if (primary) OnCyan else Ink,
-            fontFamily = Jost,
+            fontFamily = Figtree,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
             fontSize = if (height >= 60.dp) 20.sp else 17.sp,
             textAlign = TextAlign.Center,
@@ -158,8 +158,8 @@ fun EntryRow(title: String, detail: String, action: String, primary: Boolean = f
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(title, color = Ink, fontFamily = Jost, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Text(detail, color = Muted, fontFamily = Jost, fontSize = 16.sp)
+                Text(title, color = Ink, fontFamily = Figtree, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text(detail, color = Muted, fontFamily = Figtree, fontSize = 16.sp)
             }
             Pill(action, primary = primary, brush = if (primary) null else SolidColor(Well), fill = false, onClick = onClick)
         }
