@@ -54,8 +54,8 @@ fun Screen(content: @Composable ColumnScope.() -> Unit) {
         }
         Column(
             Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
     }
