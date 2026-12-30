@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -195,9 +196,16 @@ fun HomeScreen(state: HomeState, actions: HomeActions, sweepIn: Boolean = false,
                         Text("Until", color = Muted, fontFamily = Figtree, fontSize = 15.sp)
                     }
                     RollingTime(state.end)
-                    Column(Modifier.height(side).offset(y = (-10).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // The duration runs past this height, which keeps the time where it is.
+                    Column(
+                        Modifier.height(side).wrapContentHeight(Alignment.Top, unbounded = true).offset(y = (-10).dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Figtree, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text(TimeRules.duration(state.end - from), color = Muted, fontFamily = Figtree, fontSize = 19.sp)
+                        Text(
+                            TimeRules.left(state.end - from), Modifier.padding(top = 3.dp),
+                            color = Muted, fontFamily = Figtree, fontSize = 19.sp, maxLines = 1,
+                        )
                     }
                 }
             }
