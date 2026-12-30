@@ -45,7 +45,7 @@ object LiveCountdown {
         val color = if (silent) 0xFF0F8F72.toInt() else 0xFF3563C9.toInt()
 
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_timer)
+            .setSmallIcon(R.drawable.ic_status)
             .setContentTitle(title)
             .setContentText(text)
             .setColor(color)
