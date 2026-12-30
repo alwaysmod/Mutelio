@@ -7,16 +7,20 @@ object QuickMute {
 
     val MINUTES = listOf(5, 15, 30, 60, ENDLESS)
 
+    /** One UI shows four entries on a long press of the app icon, so the shortest is left off. */
+    val SHORTCUTS = MINUTES - 5
+
     fun short(minutes: Int) = when {
         minutes == ENDLESS -> "\u221e"
         minutes < 60 -> "${minutes}m"
         else -> "${minutes / 60}h"
     }
 
-    fun long(minutes: Int) = when {
-        minutes == ENDLESS -> "until off"
-        minutes < 60 -> "$minutes min"
-        else -> "${minutes / 60} hour"
+    /** As named on a long press of the app icon. */
+    fun shortcut(minutes: Int) = when {
+        minutes == ENDLESS -> "Indefinite"
+        minutes < 60 -> "Silence $minutes min"
+        else -> "Silence ${minutes / 60} hour"
     }
 
     /** Exact from [now], not rounded to the dial's five-minute marks. */

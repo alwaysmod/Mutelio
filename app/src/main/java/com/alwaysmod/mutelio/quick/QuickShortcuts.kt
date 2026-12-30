@@ -11,9 +11,9 @@ import com.alwaysmod.mutelio.core.QuickMute
 /** The entries shown on a long press of the app icon. */
 object QuickShortcuts {
     fun publish(context: Context) {
-        val shortcuts = QuickMute.MINUTES.mapIndexed { rank, minutes ->
+        val shortcuts = QuickMute.SHORTCUTS.mapIndexed { rank, minutes ->
             ShortcutInfoCompat.Builder(context, "quick:$minutes")
-                .setShortLabel("Silence ${QuickMute.long(minutes)}")
+                .setShortLabel(QuickMute.shortcut(minutes))
                 .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut))
                 .setRank(rank)
                 .setIntent(
