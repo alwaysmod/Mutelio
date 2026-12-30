@@ -329,6 +329,7 @@ fun App() {
                     dialModifier = sharedDial,
                     since = Sessions.active(sessions, now).filter { it.end == TimeRules.FOREVER }.minOfOrNull { it.start },
                     onSetEnd = ::pickEnd,
+                    onTurn = { Engine.moveEnd(context, it); revision++ },
                 )
                 else -> HomeScreen(
                     HomeState(

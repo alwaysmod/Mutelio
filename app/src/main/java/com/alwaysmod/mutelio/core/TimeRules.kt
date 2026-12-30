@@ -30,9 +30,12 @@ object TimeRules {
     fun clamp(end: Long, start: Long) = end.coerceIn(firstEnd(start), latestEnd(start))
 
     /** Moves by [minutes]; an end that is off the marks (from a calendar event) lands back on them. */
-    fun step(end: Long, minutes: Int, start: Long): Long {
+    fun step(end: Long, minutes: Int, start: Long): Long = clamp(moved(end, minutes), start)
+
+    /** [step] without the limits. */
+    fun moved(end: Long, minutes: Int): Long {
         val from = if (minutes > 0) floor(end) else ceil(end)
-        return clamp(from + minutes * MINUTE, start)
+        return from + minutes * MINUTE
     }
 
     fun format(t: Long, zone: ZoneId = ZoneId.systemDefault()): String = "${clock(t, zone)} ${amPm(t, zone)}"

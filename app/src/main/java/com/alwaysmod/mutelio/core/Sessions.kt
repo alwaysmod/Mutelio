@@ -56,5 +56,29 @@ object Sessions {
         return all.map { if (it.id == last.id) longer else it }
     }
 
+    /**
+     * Turning the running timer's dial: moves the time the ringer comes back by [minutes]. It stays
+     * ahead of now and of any planned timer that carries the quiet on, so a turn never drops one.
+     */
+    fun moveEnd(all: List<Session>, now: Long, minutes: Int): List<Session> {
+        val end = blockEnd(all, now) ?: return all
+        if (end == TimeRules.FOREVER) return all
+        val block = all.filter { it.end > now && it.start <= end }
+        val last = block.first { it.end == end }
+        val target = TimeRules.moved(end, minutes)
+        val moved = if (minutes > 0) {
+            maxOf(end, minOf(target, TimeRules.latestEnd(last.start)))
+        } else {
+            minOf(end, maxOf(target, TimeRules.firstEnd(maxOf(now, block.maxOf { it.start }))))
+        }
+        return all.map {
+            when {
+                it.id == last.id -> it.copy(end = moved)
+                it in block && it.end > moved -> it.copy(end = moved)
+                else -> it
+            }
+        }
+    }
+
     fun endNow(all: List<Session>, now: Long) = all.filterNot { it.activeAt(now) }
 }

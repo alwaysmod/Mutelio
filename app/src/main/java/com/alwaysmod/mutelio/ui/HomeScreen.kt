@@ -195,7 +195,7 @@ fun HomeScreen(state: HomeState, actions: HomeActions, onDialPlaced: (Rect) -> U
                     ) {
                         Text(TimeRules.amPm(state.end), color = Ink, fontFamily = Figtree, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            TimeRules.left(state.end - from), Modifier.padding(top = 3.dp),
+                            TimeRules.left(state.end - from), Modifier.padding(top = 9.dp),
                             color = Muted, fontFamily = Figtree, fontSize = 19.sp, maxLines = 1,
                         )
                     }

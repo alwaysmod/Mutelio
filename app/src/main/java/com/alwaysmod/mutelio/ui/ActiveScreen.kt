@@ -46,7 +46,7 @@ fun CountdownCentre(left: Long, modifier: Modifier = Modifier, since: Long? = nu
     val side = with(LocalDensity.current) { 58.sp.toDp() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         val endless = left == TimeRules.FOREVER
-        Spacer(Modifier.height(side))
+        Spacer(Modifier.height(side + 6.dp))
         Text(
             if (endless) "\u221e" else countdown(left),
             color = Ink, style = FixedDigits, fontFamily = Barlow,
@@ -74,6 +74,8 @@ fun ActiveScreen(
     /** When a timer with no end began. */
     since: Long? = null,
     onSetEnd: () -> Unit = {},
+    /** The dial was turned; a timer with no end cannot be turned. */
+    onTurn: (minutes: Int) -> Unit = {},
 ) {
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(700, easing = EaseOutBack)) }
@@ -101,6 +103,7 @@ fun ActiveScreen(
                 modifier = dialModifier,
                 reveal = { reveal.value },
                 breathing = true,
+                onTurn = onTurn.takeUnless { endless },
             ) {
                 CountdownCentre(left, Modifier.graphicsLayer { alpha = reveal.value.coerceIn(0f, 1f) }, since)
             }

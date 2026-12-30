@@ -89,4 +89,41 @@ class SessionsTest {
         assertEquals(listOf(never, 200L, 600L), Sessions.makeEndless(all, 10).map { it.end })
         assertEquals(all, Sessions.makeEndless(all, 300))
     }
+
+    private val min = TimeRules.MINUTE
+
+    private fun ends(all: List<Session>, now: Long, minutes: Int) = Sessions.moveEnd(all, now, minutes).map { it.end / min }
+
+    @Test fun `turning the dial moves the end along the five minute marks`() {
+        val all = listOf(s("a", 0, 62 * min))
+        assertEquals(listOf(65L), ends(all, 10 * min, 5))
+        assertEquals(listOf(60L), ends(all, 10 * min, -5))
+    }
+
+    @Test fun `turning back stops at the next mark and never ends or lengthens the timer`() {
+        assertEquals(listOf(15L), ends(listOf(s("a", 0, 60 * min)), 12 * min, -55))
+        assertEquals(listOf(13L), ends(listOf(s("a", 0, 13 * min)), 12 * min, -5))
+    }
+
+    @Test fun `turning on stops eight hours after the timer started`() {
+        assertEquals(listOf(480L), ends(listOf(s("a", 0, 475 * min)), 10 * min, 30))
+        // A start between marks is capped between them too, and turning on must not shorten it.
+        assertEquals(listOf(482L), ends(listOf(s("a", 2 * min, 482 * min)), 10 * min, 5))
+    }
+
+    @Test fun `turning back shortens every overlapping timer that would outlast the new end`() {
+        val all = listOf(s("a", 0, 100 * min), s("b", 0, 90 * min), s("c", 0, 30 * min), s("d", 500 * min, 600 * min))
+        assertEquals(listOf(70L, 70L, 30L, 600L), ends(all, 10 * min, -30))
+    }
+
+    @Test fun `turning back keeps a planned timer that carries the quiet on`() {
+        val all = listOf(s("a", 0, 60 * min), s("b", 60 * min, 120 * min))
+        assertEquals(listOf(60L, 65L), ends(all, 10 * min, -90))
+        assertEquals(listOf(60L, 125L), ends(all, 10 * min, 5))
+    }
+
+    @Test fun `turning the dial leaves a timer with no end alone`() {
+        val all = listOf(s("a", 0, never))
+        assertEquals(all, Sessions.moveEnd(all, 10, -5))
+    }
 }

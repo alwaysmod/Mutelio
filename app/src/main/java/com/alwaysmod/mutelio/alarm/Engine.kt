@@ -60,6 +60,12 @@ object Engine {
         sync(context)
     }
 
+    fun moveEnd(context: Context, minutes: Int) {
+        val store = SessionStore(context)
+        store.sessions = Sessions.moveEnd(store.sessions, System.currentTimeMillis(), minutes)
+        sync(context)
+    }
+
     fun makeEndless(context: Context) {
         val store = SessionStore(context)
         store.sessions = Sessions.makeEndless(store.sessions, System.currentTimeMillis())
