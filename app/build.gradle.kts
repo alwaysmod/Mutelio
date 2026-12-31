@@ -40,6 +40,12 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    // The app's own text is English only, so the libraries' translations go unused.
+    androidResources { localeFilters += "en" }
+    packaging {
+        dex.useLegacyPackaging = true // compressed: half the download
+        resources.excludes += listOf("META-INF/**/LICENSE.txt", "META-INF/*.version", "**/*.kotlin_builtins", "DebugProbesKt.bin")
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
