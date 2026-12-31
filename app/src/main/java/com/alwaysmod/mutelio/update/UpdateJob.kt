@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import com.alwaysmod.mutelio.data.SessionStore
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -14,7 +15,11 @@ class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
             try {
-                Updater.check()?.let { UpdateNotices.available(applicationContext, it.version) }
+                val store = SessionStore(applicationContext)
+                // Once for each version: one that was dismissed stays dismissed.
+                Updates.fetch(applicationContext)?.takeIf { it.version != store.notifiedVersion }?.let {
+                    if (UpdateNotices.available(applicationContext, it.version)) store.notifiedVersion = it.version
+                }
             } catch (_: Exception) {
                 // offline or rate limited: tomorrow's run will do
             }

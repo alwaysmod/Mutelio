@@ -41,7 +41,9 @@ import com.alwaysmod.mutelio.MainActivity
 import com.alwaysmod.mutelio.alarm.Engine
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.QuickMute
+import com.alwaysmod.mutelio.core.Sessions
 import com.alwaysmod.mutelio.core.TimeRules
+import com.alwaysmod.mutelio.data.SessionStore
 import com.alwaysmod.mutelio.ringer.RingerController
 import com.alwaysmod.mutelio.ui.QuickPill
 import com.alwaysmod.mutelio.ui.theme.Ink
@@ -117,9 +119,11 @@ class QuickMuteActivity : ComponentActivity() {
     /** True once silenced; false after sending the user to allow access. */
     private fun silence(minutes: Int): Boolean {
         if (RingerController(this).hasAccess()) {
-            val session = QuickMute.session(System.currentTimeMillis(), minutes, Mode.SILENT)
-            Engine.add(this, session)
-            val until = if (session.end == TimeRules.FOREVER) "you turn it off" else TimeRules.format(session.end)
+            val now = System.currentTimeMillis()
+            Engine.add(this, QuickMute.session(now, minutes, Mode.SILENT))
+            // A timer already running may keep the phone silent for longer.
+            val end = Sessions.blockEnd(SessionStore(this).sessions.filter { it.mode == Mode.SILENT }, now)
+            val until = if (end == null || end == TimeRules.FOREVER) "you turn it off" else TimeRules.format(end)
             Toast.makeText(this, "Silent until $until", Toast.LENGTH_SHORT).show()
             return true
         } else {

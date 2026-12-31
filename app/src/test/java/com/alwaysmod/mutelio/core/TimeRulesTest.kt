@@ -96,6 +96,12 @@ class TimeRulesTest {
         assertEquals(end, TimeRules.nextTick(end, end - 30_000))
     }
 
+    @Test fun `turns the short way round the clock without losing part minutes`() {
+        assertEquals(-2.6f, TimeRules.shortTurn(27.6f, 25f), 0.001f)
+        assertEquals(5.5f, TimeRules.shortTurn(57f, 2.5f), 0.001f)
+        assertEquals(-5.5f, TimeRules.shortTurn(2.5f, 57f), 0.001f)
+    }
+
     @Test fun `the end shown does not creep while the start of the track is held`() {
         val from = at(10, 20)
         assertEquals(at(10, 50), TimeRules.shownEnd(null, from, at(10, 21)))

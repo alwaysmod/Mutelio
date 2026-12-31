@@ -14,7 +14,7 @@ object CalendarRepo {
     fun hasPermission(context: Context) =
         context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    /** Events on now or starting within 12 hours; all-day and declined ones are left out. */
+    /** Events on now or starting within 12 hours; all-day and declined ones are left out. Call off the main thread. */
     fun upcoming(context: Context, now: Long): List<CalendarEvent> {
         if (!hasPermission(context)) return emptyList()
         val uri = Instances.CONTENT_URI.buildUpon().also {

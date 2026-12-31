@@ -26,24 +26,24 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.alwaysmod.mutelio.alarm.Engine
 import com.alwaysmod.mutelio.calendar.CalendarEvent
 import com.alwaysmod.mutelio.calendar.CalendarRepo
-import com.alwaysmod.mutelio.core.Download
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.QuickMute
 import com.alwaysmod.mutelio.core.Session
@@ -51,12 +51,10 @@ import com.alwaysmod.mutelio.core.Sessions
 import com.alwaysmod.mutelio.core.TimeRules
 import com.alwaysmod.mutelio.data.SessionStore
 import com.alwaysmod.mutelio.ringer.RingerController
-import com.alwaysmod.mutelio.update.Release
 import com.alwaysmod.mutelio.update.UpdateNotices
-import com.alwaysmod.mutelio.update.Updater
+import com.alwaysmod.mutelio.update.Updates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class Page { Main, Settings }
@@ -72,9 +70,8 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { SessionStore(context) }
     val ringer = remember { RingerController(context) }
-    val scope = rememberCoroutineScope()
 
-    // Ticks once a second, only while the app is on screen.
+    // Follows the clock only while the app is on screen: see the ticking below.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var revision by remember { mutableIntStateOf(0) }
     // When the set-timer screen last came up: its track starts here and does not follow the clock.
@@ -83,14 +80,23 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             opened = System.currentTimeMillis()
-            while (true) {
-                now = System.currentTimeMillis()
-                delay(1000 - now % 1000)
-            }
         }
     }
+    // Timers also change from the notification, the tile and the alarms.
+    DisposableEffect(Unit) {
+        val stop = store.watchSessions { now = System.currentTimeMillis(); revision++ }
+        onDispose(stop)
+    }
+    // Permissions are changed in Settings, so look again on the way back.
+    LifecycleResumeEffect(Unit) {
+        revision++
+        onPauseOrDispose {}
+    }
 
-    val sessions = remember(now, revision) { store.sessions.filter { it.end > now } }
+    // The steps of a turn of the running timer's dial, saved together when the finger lifts.
+    var turning by remember { mutableStateOf(emptyList<Int>()) }
+    val stored = remember(revision) { store.sessions }
+    val sessions = remember(now, stored, turning) { Sessions.moveEnd(stored, now, turning).filter { it.end > now } }
     var mode by remember { mutableStateOf(store.mode) }
     var laterStart by rememberSaveable { mutableStateOf<Long?>(null) }
     var pickedEnd by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -99,9 +105,8 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
     var planning by rememberSaveable { mutableStateOf(false) }
     var panel by rememberSaveable { mutableStateOf(Panel.None) }
     var askAccess by remember { mutableStateOf(false) }
-    var release by remember { mutableStateOf<Release?>(null) }
-    var updateStatus by remember { mutableStateOf("") }
-    var download by remember { mutableStateOf<Download?>(null) }
+    val release = Updates.release
+    val download = Updates.download
     /** A timer just set: the face plays over the dial, then maybe the app gets out of the way. */
     var shushing by remember { mutableStateOf<Leaving?>(null) }
     var dial by remember { mutableStateOf(Rect.Zero) }
@@ -120,53 +125,16 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
     val end = TimeRules.shownEnd(pickedEnd, from, start)
 
     val minute = now / TimeRules.MINUTE
-    val events = remember(minute, revision) { CalendarRepo.upcoming(context, now) }
+    val calendarAllowed = remember(revision) { CalendarRepo.hasPermission(context) }
+    // Null until the calendar has been read.
+    var events by remember { mutableStateOf<List<CalendarEvent>?>(null) }
 
-    fun checkForUpdate(announce: Boolean) {
-        scope.launch {
-            if (announce) updateStatus = "Checking\u2026"
-            val result = withContext(Dispatchers.IO) { runCatching { Updater.check() } }
-            result.onSuccess {
-                release = it
-                store.lastUpdateCheck = System.currentTimeMillis()
-                updateStatus = if (it == null) "You have the latest version." else "Version ${it.version} is ready."
-                if (it == null) UpdateNotices.clear(context)
-            }.onFailure { updateStatus = if (announce) "Could not reach GitHub." else "" }
-        }
-    }
-    LaunchedEffect(Unit) { checkForUpdate(false) }
-
-    fun install(found: Release) {
-        if (download != null) return
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(context, "Allow Mutelio to install updates, then tap Install again", Toast.LENGTH_LONG).show()
-            context.open(context.appSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
-            return
-        }
-        download = Download(null)
-        scope.launch {
-            withContext(Dispatchers.IO) { runCatching { Updater.install(context.applicationContext, found) { download = it } } }
-                .also { download = null }
-                .onFailure { Toast.makeText(context, "Update failed: ${it.message}", Toast.LENGTH_LONG).show() }
-        }
-    }
-
+    LaunchedEffect(Unit) { Updates.open(context) }
     LaunchedEffect(installAsked) {
         if (!installAsked) return@LaunchedEffect
         onInstallTaken()
         UpdateNotices.clear(context)
-        // On its own scope: taking the request above ends this effect.
-        scope.launch {
-            val result = release?.let { Result.success(it) } ?: withContext(Dispatchers.IO) { runCatching { Updater.check() } }
-            val found = result.getOrNull()
-            if (found != null) {
-                release = found
-                install(found)
-            } else {
-                val why = if (result.isFailure) "Could not reach GitHub." else "You have the latest version."
-                Toast.makeText(context, why, Toast.LENGTH_LONG).show()
-            }
-        }
+        Updates.installLatest(context)
     }
 
     val notificationPermission = rememberLauncherForActivityResult(RequestPermission()) { Engine.sync(context); revision++ }
@@ -272,7 +240,7 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
 
     val activeEnd = Sessions.blockEnd(sessions, now)
     val upcoming = Sessions.upcoming(sessions, now)
-    val event = events.firstOrNull()
+    val event = events?.firstOrNull()
 
     BackHandler(page == Page.Settings) { page = Page.Main }
     BackHandler(page == Page.Main && planning && activeEnd != null) { planning = false }
@@ -282,6 +250,20 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
 
     // The home screen stays up while the face plays over its dial.
     val showActive = activeEnd != null && !planning && shushing == null
+    // Seconds show only on a running countdown; everything else reads in minutes.
+    val period = if (showActive && page == Page.Main && activeEnd != TimeRules.FOREVER) 1000L else TimeRules.MINUTE
+    LaunchedEffect(lifecycle, period) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(period - now % period)
+            }
+        }
+    }
+    val showsEvents = calendarAllowed && page == Page.Main && !showActive
+    LaunchedEffect(showsEvents, minute, opened) {
+        if (showsEvents) events = withContext(Dispatchers.IO) { runCatching { CalendarRepo.upcoming(context, System.currentTimeMillis()) }.getOrDefault(emptyList()) }
+    }
     // The dial is shared by both screens: it stays put while everything around it cross-fades.
     // The page colour sits behind both screens, so nothing flashes while one fades out and the next in.
     // Each screen keeps the values it was showing, so the one fading out does not redraw as the next one.
@@ -303,11 +285,11 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
             val sharedDial = Modifier.sharedElement(rememberSharedContentState("dial"), this@AnimatedContent)
             when {
                 shownPage == Page.Settings -> {
-                    val promoted = NotificationManagerCompat.from(context).canPostPromotedNotifications()
-                    val access = ringer.hasAccess()
-                    val notify = NotificationManagerCompat.from(context).areNotificationsEnabled()
-                    val calendar = CalendarRepo.hasPermission(context)
-                    val installs = context.packageManager.canRequestPackageInstalls()
+                    val promoted = remember(revision) { NotificationManagerCompat.from(context).canPostPromotedNotifications() }
+                    val access = remember(revision) { ringer.hasAccess() }
+                    val notify = remember(revision) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+                    val calendar = calendarAllowed
+                    val installs = remember(revision) { context.packageManager.canRequestPackageInstalls() }
                     val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     SettingsScreen(
@@ -339,10 +321,10 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
                             val detail = download?.let { d -> "Downloading" + d.percent?.let { " $it%" }.orEmpty() }
                                 ?: found?.let { "${it.version} is ready" } ?: "Checked daily"
                             add(Setting("Check for updates", detail, if (found != null) "Install" else "Check", found != null, download) {
-                                if (found != null) install(found) else checkForUpdate(true)
+                                if (found != null) Updates.install(context, found) else Updates.check(context, announce = true)
                             })
                         },
-                        updateStatus,
+                        Updates.status,
                     ) { page = Page.Main }
                 }
                 shownEnd != null -> ActiveScreen(
@@ -358,11 +340,18 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
                     onSettings = { page = Page.Settings },
                     updateVersion = release?.version,
                     download = download,
-                    onInstallUpdate = { release?.let(::install) },
+                    onInstallUpdate = { release?.let { Updates.install(context, it) } },
                     dialModifier = sharedDial,
                     since = Sessions.active(sessions, now).filter { it.end == TimeRules.FOREVER }.minOfOrNull { it.start },
                     onSetEnd = ::pickEnd,
-                    onTurn = { Engine.moveEnd(context, it); revision++ },
+                    onTurn = { turning = turning + it },
+                    onTurned = {
+                        if (turning.isNotEmpty()) {
+                            Engine.moveEnd(context, turning)
+                            turning = emptyList()
+                            revision++
+                        }
+                    },
                 )
                 else -> HomeScreen(
                     HomeState(
@@ -374,7 +363,8 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
                             else -> "starts"
                         },
                         eventDetail = when {
-                            !CalendarRepo.hasPermission(context) -> "Connect"
+                            !calendarAllowed -> "Connect"
+                            events == null -> ""
                             event == null -> "No events"
                             event.begin <= now -> TimeRules.format(event.end)
                             else -> TimeRules.format(event.begin)
@@ -409,7 +399,7 @@ fun App(installAsked: Boolean = false, onInstallTaken: () -> Unit = {}) {
                         upcoming = { panel = Panel.Upcoming },
                         calendar = ::openCalendar,
                         settings = { page = Page.Settings },
-                        installUpdate = { release?.let(::install) },
+                        installUpdate = { release?.let { Updates.install(context, it) } },
                         start = ::start,
                         reset = ::reset,
                     ),

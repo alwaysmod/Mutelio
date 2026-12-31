@@ -5,10 +5,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.MotionDurationScale
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.FastOutSlowInEasing
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
@@ -60,6 +61,28 @@ class Arc(val startMinute: Float, val spanMinutes: Float, val left: Long)
 /** How long the ring takes to refill when the countdown gives way to the set-timer dial. */
 const val MORPH_MILLIS = 900
 
+/** The glow's strength, 0.25 to 1 and back. Redrawn some 30 times a second, not at the screen's full rate. */
+@Composable
+private fun rememberBreath(): FloatState {
+    val glow = remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(Unit) {
+        // Animations are turned off on this phone.
+        if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        val began = withFrameMillis { it }
+        while (true) {
+            // Waiting for a frame also stops this while the app is off screen.
+            withFrameMillis {
+                val part = (it - began) % (2 * BREATH_MILLIS) / BREATH_MILLIS.toFloat()
+                glow.floatValue = lerp(1f, 0.25f, FastOutSlowInEasing.transform(if (part <= 1f) part else 2f - part))
+            }
+            delay(26)
+        }
+    }
+    return glow
+}
+
+private const val BREATH_MILLIS = 1800
+
 /**
  * A clock-face dial: the ring runs from [startMinute] (minute hand position) for [spanMinutes],
  * going round again for each further hour, with the whole hours counted in segments inside it.
@@ -73,6 +96,8 @@ fun Dial(
     description: String,
     modifier: Modifier = Modifier,
     onTurn: ((minutes: Int) -> Unit)? = null,
+    /** The finger lifted, or the turn was cut short. */
+    onTurned: () -> Unit = {},
     /** How much of the ring is drawn, for the sweep in and out. Read while drawing only. */
     reveal: () -> Float = { 1f },
     breathing: Boolean = false,
@@ -88,11 +113,10 @@ fun Dial(
     val to by animateColorAsState(if (silent) Color(0xFF1FD3C0) else Color(0xFF8A6BFF), tween(300), label = "to")
     val view = LocalView.current
     val turn by rememberUpdatedState(onTurn)
+    val turned by rememberUpdatedState(onTurned)
     val endMinute by rememberUpdatedState(((startMinute + spanMinutes) % 60f))
     val breath = if (breathing) {
-        rememberInfiniteTransition(label = "breath").animateFloat(
-            0.25f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow",
-        )
+        rememberBreath()
     } else {
         null
     }
@@ -102,7 +126,7 @@ fun Dial(
     LaunchedEffect(Unit) { morph.animateTo(1f, tween(MORPH_MILLIS, easing = FastOutSlowInEasing)) }
     // Read while drawing. The start turns the short way round the clock.
     fun startNow() = if (old == null) startMinute else {
-        old.startMinute + (Math.floorMod((startMinute - old.startMinute + 30).toInt(), 60) - 30) * morph.value
+        old.startMinute + TimeRules.shortTurn(old.startMinute, startMinute) * morph.value
     }
     fun spanNow() = if (old == null) spanMinutes else {
         lerp(old.spanMinutes.coerceIn(0f, if (old.left == TimeRules.FOREVER) 60f else Float.MAX_VALUE), if (laps) spanMinutes else spanMinutes.coerceIn(0f, 60f), morph.value)
@@ -136,10 +160,14 @@ fun Dial(
                                 turn?.invoke(delta)
                             }
                         }
-                        follow(down.position)
-                        drag(down.id) { change ->
-                            change.consume()
-                            follow(change.position)
+                        try {
+                            follow(down.position)
+                            drag(down.id) { change ->
+                                change.consume()
+                                follow(change.position)
+                            }
+                        } finally {
+                            turned()
                         }
                     }
                 }
@@ -183,7 +211,7 @@ fun Dial(
                 )
             }
         }
-        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = breath?.value ?: 1f }) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = breath?.floatValue ?: 1f }) {
             val u = size.width / 300f
             val c = Offset(size.width / 2f, size.height / 2f)
             val sweep = degrees()

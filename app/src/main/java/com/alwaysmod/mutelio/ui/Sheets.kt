@@ -43,7 +43,8 @@ private fun span(begin: Long, end: Long) = "${TimeRules.format(begin)} to ${Time
 
 @Composable
 fun EventsSheet(
-    events: List<CalendarEvent>,
+    /** Null while the calendar is being read. */
+    events: List<CalendarEvent>?,
     now: Long,
     mode: Mode,
     added: Set<String>,
@@ -52,8 +53,8 @@ fun EventsSheet(
 ) {
     val verb = if (mode == Mode.SILENT) "Silent" else "Vibrate"
     Panel("Calendar events", "$verb for an event in the next 12 hours", onClose) {
-        if (events.isEmpty()) Text("Nothing on in the next 12 hours.", color = Ink, fontFamily = Figtree, fontSize = 17.sp)
-        events.forEach { event ->
+        if (events?.isEmpty() == true) Text("Nothing on in the next 12 hours.", color = Ink, fontFamily = Figtree, fontSize = 17.sp)
+        events?.forEach { event ->
             val on = event.begin <= now
             val set = event.id in added
             EntryRow(

@@ -49,9 +49,11 @@ object Sessions {
         if (it.activeAt(now) && it.end == TimeRules.FOREVER) capped(it.copy(start = now, end = end)) else it
     }
 
+    /** Moves the time the ringer comes back, which a planned timer may carry past the running one. */
     fun extend(all: List<Session>, now: Long, minutes: Int): List<Session> {
-        val last = active(all, now).maxByOrNull { it.end } ?: return all
-        if (last.end == TimeRules.FOREVER) return all
+        val end = blockEnd(all, now) ?: return all
+        if (end == TimeRules.FOREVER) return all
+        val last = all.first { it.end == end }
         val longer = capped(last.copy(end = last.end + minutes * TimeRules.MINUTE))
         return all.map { if (it.id == last.id) longer else it }
     }
@@ -79,6 +81,9 @@ object Sessions {
             }
         }
     }
+
+    /** One turn of the dial, made of several [steps]. */
+    fun moveEnd(all: List<Session>, now: Long, steps: List<Int>) = steps.fold(all) { moved, step -> moveEnd(moved, now, step) }
 
     fun endNow(all: List<Session>, now: Long) = all.filterNot { it.activeAt(now) }
 }

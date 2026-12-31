@@ -21,7 +21,7 @@ class RingerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         foreground()
-        intent?.action?.let { apply(this, it) }
+        intent?.action?.let { apply(this, it, intent.getIntExtra(AlarmReceiver.ATTEMPT, 0)) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
         return START_NOT_STICKY
@@ -45,22 +45,25 @@ class RingerService : Service() {
 
     companion object {
         private const val CHANNEL = "ringer"
-        /** The countdown is notification 1. */
-        private const val ID = 2
+        /** The countdown is notification 1 and updates are 2; sharing one would remove the other. */
+        private const val ID = 3
 
-        fun run(context: Context, action: String) {
+        fun run(context: Context, action: String, attempt: Int = 0) {
             try {
-                context.startForegroundService(Intent(context, RingerService::class.java).setAction(action))
+                context.startForegroundService(
+                    Intent(context, RingerService::class.java).setAction(action).putExtra(AlarmReceiver.ATTEMPT, attempt)
+                )
             } catch (e: IllegalStateException) {
                 // Refused: still keep the timers and countdown right. An ignored change is retried.
                 Log.w("Mutelio", "Cannot start the ringer service", e)
-                apply(context, action)
+                apply(context, action, attempt)
             }
         }
 
-        private fun apply(context: Context, action: String) {
+        private fun apply(context: Context, action: String, attempt: Int) {
             when (action) {
                 AlarmReceiver.BOUNDARY -> Engine.sync(context)
+                AlarmReceiver.RETRY -> Engine.sync(context, attempt = attempt)
                 AlarmReceiver.EXTEND -> Engine.extend(context, 15)
                 AlarmReceiver.END_NOW -> Engine.endNow(context)
                 AlarmReceiver.INDEFINITE -> Engine.makeEndless(context)

@@ -12,12 +12,15 @@ class AlarmReceiver : BroadcastReceiver() {
         if (intent.action == TICK) {
             LiveCountdown.update(context, SessionStore(context).sessions, System.currentTimeMillis())
         } else {
-            intent.action?.let { RingerService.run(context, it) }
+            intent.action?.let { RingerService.run(context, it, intent.getIntExtra(ATTEMPT, 0)) }
         }
     }
 
     companion object {
         const val BOUNDARY = "com.alwaysmod.mutelio.BOUNDARY"
+        /** The ringer ignored the last change. */
+        const val RETRY = "com.alwaysmod.mutelio.RETRY"
+        const val ATTEMPT = "attempt"
         const val TICK = "com.alwaysmod.mutelio.TICK"
         const val EXTEND = "com.alwaysmod.mutelio.EXTEND"
         const val END_NOW = "com.alwaysmod.mutelio.END_NOW"

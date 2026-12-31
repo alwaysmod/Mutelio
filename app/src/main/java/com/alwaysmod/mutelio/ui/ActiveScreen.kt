@@ -79,6 +79,7 @@ fun ActiveScreen(
     onSetEnd: () -> Unit = {},
     /** The dial was turned; a timer with no end cannot be turned. */
     onTurn: (minutes: Int) -> Unit = {},
+    onTurned: () -> Unit = {},
 ) {
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(700, easing = EaseOutBack)) }
@@ -108,6 +109,7 @@ fun ActiveScreen(
                 laps = !endless,
                 breathing = true,
                 onTurn = onTurn.takeUnless { endless },
+                onTurned = onTurned,
             ) {
                 CountdownCentre(left, Modifier.graphicsLayer { alpha = reveal.value.coerceIn(0f, 1f) }, since)
             }

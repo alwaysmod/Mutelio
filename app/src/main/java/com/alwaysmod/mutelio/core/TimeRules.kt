@@ -86,6 +86,9 @@ object TimeRules {
     /** When [left] next reads differently. */
     fun nextTick(end: Long, now: Long): Long = end - (end - now - 1) / MINUTE * MINUTE
 
+    /** Minutes from one minute hand position to another, the short way round the clock. */
+    fun shortTurn(from: Float, to: Float): Float = (to - from + 30f).mod(60f) - 30f
+
     fun duration(millis: Long): String {
         val total = (millis + MINUTE - 1) / MINUTE
         val hours = total / 60

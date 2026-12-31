@@ -1,10 +1,12 @@
 package com.alwaysmod.mutelio.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.alwaysmod.mutelio.core.Mode
 import com.alwaysmod.mutelio.core.Ringer
 import com.alwaysmod.mutelio.core.RingerState
 import com.alwaysmod.mutelio.core.Session
+import com.alwaysmod.mutelio.update.Release
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -54,6 +56,30 @@ class SessionStore(context: Context) {
     var quietSince: Long?
         get() = prefs.getLong("quietSince", 0).takeIf { it > 0 }
         set(value) = prefs.edit().putLong("quietSince", value ?: 0).apply()
+
+    /** The newer version last found, so opening the app need not ask again. */
+    var update: Release?
+        get() {
+            val version = prefs.getString("updateVersion", null) ?: return null
+            return Release(version, prefs.getString("updateUrl", null) ?: return null, prefs.getString("updateSha256", null))
+        }
+        set(value) = prefs.edit()
+            .putString("updateVersion", value?.version)
+            .putString("updateUrl", value?.url)
+            .putString("updateSha256", value?.sha256)
+            .apply()
+
+    /** The version last announced in a notification. */
+    var notifiedVersion: String?
+        get() = prefs.getString("notifiedVersion", null)
+        set(value) = prefs.edit().putString("notifiedVersion", value).apply()
+
+    /** Calls [onChange] when timers are changed from anywhere in the app, until the result is run. */
+    fun watchSessions(onChange: () -> Unit): () -> Unit {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "sessions") onChange() }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     var lastUpdateCheck: Long
         get() = prefs.getLong("lastUpdateCheck", 0)

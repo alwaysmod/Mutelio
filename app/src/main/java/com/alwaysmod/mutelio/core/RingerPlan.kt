@@ -13,6 +13,12 @@ data class RingerState(
 data class RingerChange(val set: Ringer?, val state: RingerState, val buzz: Boolean = false)
 
 object RingerPlan {
+    const val MAX_RETRIES = 5
+
+    /** The number of the retry to make if [change] did not take, or null when none is due. */
+    fun nextAttempt(change: RingerChange, actual: Ringer, attempt: Int): Int? =
+        (attempt + 1).takeIf { change.set != null && change.set != actual && attempt < MAX_RETRIES }
+
     /**
      * What to remember once [change] has been asked for and the ringer reads [actual]. Android can
      * ignore a change without saying so; then [before] is kept and the change is tried again.

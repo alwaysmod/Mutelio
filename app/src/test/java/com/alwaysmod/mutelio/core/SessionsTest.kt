@@ -33,6 +33,13 @@ class SessionsTest {
         assertEquals(listOf(115 * m, 60 * m, 600 * m), Sessions.extend(all, 10 * m, 15).map { it.end })
     }
 
+    @Test fun `extending moves the end of back to back timers`() {
+        val m = TimeRules.MINUTE
+        val all = listOf(s("a", 0, 60 * m), s("b", 60 * m, 120 * m))
+        assertEquals(listOf(60 * m, 135 * m), Sessions.extend(all, 10 * m, 15).map { it.end })
+        assertEquals(all, Sessions.extend(all, 200 * m, 15))
+    }
+
     @Test fun `ending now drops active timers and keeps upcoming ones`() {
         val out = Sessions.endNow(listOf(s("a", 0, 100), s("c", 500, 600)), 10)
         assertEquals(listOf("c"), out.map { it.id })

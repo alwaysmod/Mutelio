@@ -81,4 +81,12 @@ class RingerPlanTest {
         val change = RingerPlan.reconcile(Mode.SILENT, setOf("a"), Ringer.NORMAL, idle)
         assertEquals(change.state, RingerPlan.settle(idle, change, actual = Ringer.SILENT))
     }
+
+    @Test fun `a change that was ignored is tried again a few times`() {
+        val change = RingerChange(Ringer.NORMAL, RingerState())
+        assertEquals(1, RingerPlan.nextAttempt(change, Ringer.SILENT, 0))
+        assertEquals(null, RingerPlan.nextAttempt(change, Ringer.SILENT, RingerPlan.MAX_RETRIES))
+        assertEquals(null, RingerPlan.nextAttempt(change, Ringer.NORMAL, 0))
+        assertEquals(null, RingerPlan.nextAttempt(RingerChange(null, RingerState()), Ringer.SILENT, 0))
+    }
 }

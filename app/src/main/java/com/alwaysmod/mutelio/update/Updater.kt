@@ -40,6 +40,15 @@ object Updater {
     /** Downloads and hands the APK to Android, which checks its signature and asks the user. */
     fun install(context: Context, release: Release, onProgress: (Download) -> Unit = {}) {
         val file = File(context.cacheDir, "update.apk")
+        try {
+            download(release, file, onProgress)
+            handOver(context, file)
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun download(release: Release, file: File, onProgress: (Download) -> Unit) {
         val connection = open(release.url)
         try {
             if (connection.responseCode != 200) throw IOException("Download failed (${connection.responseCode})")
@@ -63,24 +72,31 @@ object Updater {
         release.sha256?.let { expected ->
             if (!sha256(file).equals(expected, ignoreCase = true)) throw IOException("Download was damaged")
         }
+    }
 
+    private fun handOver(context: Context, file: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("mutelio.apk", 0, file.length()).use { out ->
-                file.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("mutelio.apk", 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val result = PendingIntent.getBroadcast(
+                    context, id,
+                    Intent(context, InstallReceiver::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                session.commit(result.intentSender)
             }
-            val result = PendingIntent.getBroadcast(
-                context, id,
-                Intent(context, InstallReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            session.commit(result.intentSender)
+        } catch (e: Exception) {
+            // An unfinished session would keep its copy of the APK.
+            runCatching { installer.abandonSession(id) }
+            throw e
         }
-        file.delete()
     }
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
